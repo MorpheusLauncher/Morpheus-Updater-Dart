@@ -76,7 +76,9 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends build-essential cmake pkg-config ca-certificates $SDL3_BUILD_DEPS
             cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
-            cmake --build build/native --config Release --parallel
+            # A bare --parallel means unbounded `make -j`: under QEMU that
+            # spawns enough compilers to get OOM-killed (exit 137).
+            cmake --build build/native --config Release --parallel "$(nproc)"
           '
           sudo chown -R "$(id -u):$(id -g)" build
           dart run tool/embed_assets.dart --ui-library build/native/out/morpheus_ui.so
