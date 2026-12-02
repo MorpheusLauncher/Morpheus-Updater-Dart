@@ -17,7 +17,12 @@ final class Installation {
 
   String get appPath => path(host.launcherApp);
 
-  String get updaterPath => path(host.updaterExe);
+  /// What self-update installs and replaces: the `.app` bundle on macOS, the
+  /// executable elsewhere.
+  String get updaterInstallPath => path(host.updaterBundle ?? host.updaterExe);
+
+  /// The updater executable to run.
+  String get updaterPath => host.updaterBundle == null ? updaterInstallPath : p.join(updaterInstallPath, 'Contents', 'MacOS', host.updaterExe);
 
   bool get hasApp => FileSystemEntity.typeSync(appPath) != FileSystemEntityType.notFound;
 

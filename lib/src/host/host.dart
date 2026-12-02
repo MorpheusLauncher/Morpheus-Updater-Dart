@@ -22,6 +22,10 @@ final class Host {
 
   String get updaterExe => os == HostOs.windows ? 'morpheus_updater.exe' : 'morpheus_updater';
 
+  /// On macOS the updater is a `.app` bundle with [updaterExe] in
+  /// `Contents/MacOS`; elsewhere it is the bare executable.
+  String? get updaterBundle => os == HostOs.macos ? 'morpheus_updater.app' : null;
+
   String get homeDir {
     final home = Platform.environment[os == HostOs.windows ? 'USERPROFILE' : 'HOME'];
     if (home == null || home.isEmpty) throw StateError('Cannot determine home directory');

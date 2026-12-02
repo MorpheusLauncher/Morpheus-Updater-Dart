@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:morpheus_updater/src/host/host.dart';
 import 'package:morpheus_updater/src/install/installation.dart';
 import 'package:morpheus_updater/src/install/self_update.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
@@ -21,6 +22,21 @@ void main() {
 
     expect(await updater.run(const []), SelfUpdateResult.continueHere);
     expect(old.existsSync(), isFalse);
+  });
+
+  test('cleans a previous macOS bundle (a folder)', () async {
+    final mac = Installation(temp.path, const Host(HostOs.macos, HostArch.arm64));
+    final old = Directory('${mac.updaterInstallPath}.old');
+    Directory(p.join(old.path, 'Contents', 'MacOS')).createSync(recursive: true);
+
+    expect(await SelfUpdater(mac, source: Uri.parse('http://127.0.0.1:9/never-called')).run(const []), SelfUpdateResult.continueHere);
+    expect(old.existsSync(), isFalse);
+  });
+
+  test('enclosingAppBundle finds the .app around an executable', () {
+    expect(enclosingAppBundle('/Volumes/Morpheus Stable/Morpheus Stable.app/Contents/MacOS/morpheus_updater'), '/Volumes/Morpheus Stable/Morpheus Stable.app');
+    expect(enclosingAppBundle('/Users/me/Downloads/morpheus_updater'), isNull);
+    expect(enclosingAppBundle('/tmp/Contents/MacOS/morpheus_updater'), isNull);
   });
 
   test('the skip flag also runs in place', () async {

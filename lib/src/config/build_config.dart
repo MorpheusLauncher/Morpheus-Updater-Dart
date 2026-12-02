@@ -1,12 +1,13 @@
 enum ReleaseChannel {
-  stable(key: 'stable', label: 'Stable', downloadPath: ''),
-  beta(key: 'beta', label: 'Beta', downloadPath: '/beta');
+  stable(key: 'stable', label: 'Stable'),
+  beta(key: 'beta', label: 'Beta');
 
-  const ReleaseChannel({required this.key, required this.label, required this.downloadPath});
+  const ReleaseChannel({required this.key, required this.label});
 
+  /// Key in `/api/versions` and folder name under `/downloads/launcher/` and
+  /// `/downloads/updater/`.
   final String key;
   final String label;
-  final String downloadPath;
 }
 
 abstract final class BuildConfig {

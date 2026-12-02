@@ -11,6 +11,8 @@ permissions:
   contents: write
 
 env:
+  # Release channel of this build: 'true' for Beta, 'false' for Stable.
+  MORPHEUS_BETA: 'true'
   # Newest glibc the Linux UI library may depend on. The Flutter launcher itself
   # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
   # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
@@ -104,7 +106,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          dart compile exe bin/morpheus_updater.dart --target-os=${{ matrix.os }} --target-arch=${{ matrix.arch }} -o dist/${{ matrix.asset }}
+          dart compile exe -DMORPHEUS_BETA=$MORPHEUS_BETA bin/morpheus_updater.dart --target-os=${{ matrix.os }} --target-arch=${{ matrix.arch }} -o dist/${{ matrix.asset }}
 
       - name: Hide console window
         if: matrix.os == 'windows'
@@ -115,9 +117,73 @@ jobs:
           name: ${{ matrix.asset }}
           path: dist/*
 
+  # The website serves macOS as Morpheus-<Channel>.dmg holding one universal
+  # (Intel + Apple Silicon) Morpheus <Channel>.app. Its executable must be
+  # Contents/MacOS/morpheus_updater: self-update looks for that name.
+  macos-app:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: morpheus_updater_osx_*
+          path: dist
+          merge-multiple: true
+
+      - name: Build app bundle and DMG
+        run: |
+          if [ "$MORPHEUS_BETA" = true ]; then label=Beta; else label=Stable; fi
+          app="dmg/Morpheus $label.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+          lipo -create dist/morpheus_updater_osx_x64 dist/morpheus_updater_osx_aarch64 -output "$app/Contents/MacOS/morpheus_updater"
+          chmod +x "$app/Contents/MacOS/morpheus_updater"
+          lipo -info "$app/Contents/MacOS/morpheus_updater"
+
+          mkdir icon.iconset
+          sips -s format png assets/morpheus.ico --out icon.png
+          for size in 16 32 128 256 512; do
+            sips -z $size $size icon.png --out icon.iconset/icon_${size}x${size}.png
+            sips -z $((size * 2)) $((size * 2)) icon.png --out icon.iconset/icon_${size}x${size}@2x.png
+          done
+          iconutil -c icns icon.iconset -o "$app/Contents/Resources/morpheus.icns"
+
+          cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>morpheus_updater</string>
+            <key>CFBundleIdentifier</key><string>it.morpheuslauncher.updater</string>
+            <key>CFBundleName</key><string>Morpheus $label</string>
+            <key>CFBundleDisplayName</key><string>Morpheus $label</string>
+            <key>CFBundleIconFile</key><string>morpheus</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${GITHUB_REF_NAME#v}</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "$app/Contents/Info.plist"
+
+          # Ad-hoc signature: Apple Silicon refuses to run unsigned code.
+          codesign --force --sign - "$app"
+          codesign --verify --verbose "$app"
+
+          mkdir -p out
+          hdiutil create -volname "Morpheus $label" -srcfolder dmg -ov -format UDZO "out/Morpheus-$label.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morpheus_updater_osx_dmg
+          path: out/*.dmg
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, macos-app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

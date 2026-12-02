@@ -89,12 +89,13 @@ The updater downloads the platform-specific Morpheus package together with the l
 
 | Platform                 | Package                    |
 | ------------------------ | -------------------------- |
-| Windows x64              | `morpheus_win.zip`         |
+| Windows x64              | `morpheus_win_x64.zip`     |
 | Windows ARM64            | `morpheus_win_aarch64.zip` |
 | Windows 7 / 8.x          | `morpheus_win_legacy.zip`  |
-| Linux x64                | `morpheus_tux.zip`         |
+| Linux x64                | `morpheus_tux_x64.zip`     |
 | Linux ARM64              | `morpheus_tux_aarch64.zip` |
-| macOS (Intel / Apple)    | `morpheus_osx.dmg`         |
+| macOS Intel              | `morpheus_mac_x64.dmg`     |
+| macOS Apple Silicon      | `morpheus_mac_aarch64.dmg` |
 | Linux RISC-V             | launcher components only   |
 
 ZIP archives are extracted directly into the Morpheus installation directory. On macOS the DMG is mounted, the application bundle is copied with `ditto` and the quarantine attribute is removed.
@@ -108,8 +109,12 @@ Files are initially written using a temporary `.part` extension and renamed afte
 
 Each build targets one release channel, shown in the window title:
 
-* **Stable** — downloads from `/downloads/`;
-* **Beta** — downloads from `/downloads/beta/`.
+* **Stable** — launcher packages from `/downloads/launcher/stable/`, updater from `/downloads/updater/stable/`;
+* **Beta** — launcher packages from `/downloads/launcher/beta/`, updater from `/downloads/updater/beta/`.
+
+The latest version of each channel is read from `/api/versions` (`{"stable": "…", "beta": "…"}`).
+
+The updater updates itself from the binaries linked on the website (`Morpheus-Stable.exe` on Windows, `Morpheus-Stable` on Linux, `Morpheus-Stable.dmg` on macOS, and the Beta equivalents). They are published for Windows x64, Linux x64 and macOS; builds for other platforms are relocated into the installation directory but do not update themselves.
 
 The channel is chosen at compile time with the `MORPHEUS_BETA` define (see **Compiling from source** below).
 
@@ -158,6 +163,8 @@ This allows Morpheus Launcher to appear in compatible desktop application menus.
 ### macOS
 
 Morpheus Launcher is installed as a regular `.app` bundle and started through `open`.
+
+The updater itself is distributed as `Morpheus-<Channel>.dmg`, holding a universal (Intel + Apple Silicon) `Morpheus <Channel>.app` whose executable is `Contents/MacOS/morpheus_updater`. When started from the DMG, or from wherever the user copied it, it installs itself as `morpheus_updater.app` in the installation directory; self-updates download the DMG again and replace that bundle.
 
 ## 🐧 Linux dependency handling
 

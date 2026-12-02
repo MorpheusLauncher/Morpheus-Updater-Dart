@@ -19,6 +19,13 @@ void main() {
   test('paths live in the installation folder', () {
     expect(installation.appPath, p.join(temp.path, 'morpheus_launcher_gui'));
     expect(installation.updaterPath, p.join(temp.path, 'morpheus_updater'));
+    expect(installation.updaterInstallPath, installation.updaterPath);
+  });
+
+  test('on macOS the updater is a .app bundle', () {
+    final mac = Installation(temp.path, const Host(HostOs.macos, HostArch.arm64));
+    expect(mac.updaterInstallPath, p.join(temp.path, 'morpheus_updater.app'));
+    expect(mac.updaterPath, p.join(temp.path, 'morpheus_updater.app', 'Contents', 'MacOS', 'morpheus_updater'));
   });
 
   group('version.txt', () {

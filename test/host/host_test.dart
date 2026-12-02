@@ -14,6 +14,8 @@ void main() {
     expect(const Host(HostOs.linux, HostArch.x64).launcherApp, 'morpheus_launcher_gui');
     expect(const Host(HostOs.windows, HostArch.arm64).updaterExe, 'morpheus_updater.exe');
     expect(const Host(HostOs.linux, HostArch.riscv64).updaterExe, 'morpheus_updater');
+    expect(const Host(HostOs.macos, HostArch.x64).updaterBundle, 'morpheus_updater.app');
+    expect(const Host(HostOs.windows, HostArch.x64).updaterBundle, isNull);
   });
 
   test('current host is detected', () {

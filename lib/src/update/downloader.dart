@@ -29,7 +29,7 @@ Future<bool> _downloadAndInstall(HttpClient client, Installation installation, R
 Future<bool> _download(HttpClient client, Installation installation, ReleaseChannel channel, String file, UpdaterLog log) async {
   log('Starting download: $file');
   try {
-    await downloadFile(client, Endpoints.download(channel, file), installation.path(file));
+    await downloadFile(client, Endpoints.launcherFile(channel, file), installation.path(file));
   } catch (e) {
     log('Error: $file -> $e');
     return false;
