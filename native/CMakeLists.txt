@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.24)
+
+# Oldest macOS the UI helper runs on: the launcher GUI needs 13.5 anyway.
+# Without it clang targets the build machine's SDK. Must be set before project().
+# Keep in step with MACOS_MIN_VERSION in .github/workflows/build.yml.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "13.5" CACHE STRING "Minimum macOS version")
+
 project(morpheus_ui LANGUAGES C CXX)
 
 if(APPLE)

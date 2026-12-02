@@ -16,6 +16,9 @@ env:
   # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
   # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
   LINUX_MAX_GLIBC: '2.39'
+  # Oldest macOS the updater supports, the same as the launcher GUI. The UI
+  # helper's deployment target is set in native/CMakeLists.txt: keep in step.
+  MACOS_MIN_VERSION: '13.5'
   SDL3_BUILD_DEPS: >-
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
     libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
@@ -34,7 +37,9 @@ jobs:
           - { os: linux, arch: riscv64, runner: ubuntu-24.04, host_arch: x64, ui: true, ui_platform: linux/riscv64, asset: morpheus_updater_tux_riscv64 }
           - { os: windows, arch: x64, runner: windows-latest, host_arch: x64, ui: true, cmake_args: -A x64, asset: morpheus_updater_win_x64.exe }
           - { os: windows, arch: arm64, runner: windows-11-arm, host_arch: arm64, ui: true, cmake_args: -A ARM64, asset: morpheus_updater_win_aarch64.exe }
-          - { os: macos, arch: arm64, runner: macos-latest, host_arch: arm64, ui: true, asset: morpheus_updater_osx_aarch64 }
+          # Same image for both macOS archs, pinned rather than macos-latest:
+          # Intel runners exist only as macos-15-intel.
+          - { os: macos, arch: arm64, runner: macos-15, host_arch: arm64, ui: true, asset: morpheus_updater_osx_aarch64 }
           - { os: macos, arch: x64, runner: macos-15-intel, host_arch: x64, ui: true, asset: morpheus_updater_osx_x64 }
 
     steps:
@@ -109,6 +114,22 @@ jobs:
           mkdir -p dist
           dart compile exe -DMORPHEUS_BETA=$MORPHEUS_BETA bin/morpheus_updater.dart --target-os=${{ matrix.os }} --target-arch=${{ matrix.arch }} -o dist/${{ matrix.asset }}
 
+      # Like the glibc check: a binary built for a newer macOS than
+      # MACOS_MIN_VERSION would not start on supported systems.
+      - name: Check minimum macOS version
+        if: matrix.os == 'macos'
+        run: |
+          failed=0
+          for bin in dist/${{ matrix.asset }} build/native/out/morpheus_ui; do
+            minos=$(vtool -show-build "$bin" | awk '$1 == "minos" || $1 == "version" { print $2; exit }')
+            echo "$bin requires macOS $minos"
+            if [ -z "$minos" ] || [ "$(printf '%s\n' "$minos" "$MACOS_MIN_VERSION" | sort -V | tail -1)" != "$MACOS_MIN_VERSION" ]; then
+              echo "::error::$bin requires macOS ${minos:-?} (> $MACOS_MIN_VERSION)"
+              failed=1
+            fi
+          done
+          exit $failed
+
       - name: Hide console window
         if: matrix.os == 'windows'
         run: dart run tool/windows_gui_subsystem.dart dist/${{ matrix.asset }}
@@ -123,7 +144,7 @@ jobs:
   # Contents/MacOS/morpheus_updater: self-update looks for that name.
   macos-app:
     needs: build
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -165,6 +186,7 @@ jobs:
             <key>CFBundleShortVersionString</key><string>${GITHUB_REF_NAME#v}</string>
             <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
             <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>$MACOS_MIN_VERSION</string>
           </dict>
           </plist>
           PLIST
