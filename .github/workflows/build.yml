@@ -10,6 +10,16 @@ on:
 permissions:
   contents: write
 
+env:
+  # Newest glibc the Linux UI library may depend on. The Flutter launcher itself
+  # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
+  # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
+  LINUX_MAX_GLIBC: '2.39'
+  SDL3_BUILD_DEPS: >-
+    libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
+    libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
+    libdrm-dev libgbm-dev libdbus-1-dev libudev-dev
+
 jobs:
   build:
     name: ${{ matrix.os }}-${{ matrix.arch }}
@@ -18,9 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: linux, arch: x64, runner: ubuntu-latest, host_arch: x64, ui: true, asset: morpheus_updater_tux_x64 }
+          - { os: linux, arch: x64, runner: ubuntu-24.04, host_arch: x64, ui: true, asset: morpheus_updater_tux_x64 }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, host_arch: arm64, ui: true, asset: morpheus_updater_tux_aarch64 }
-          - { os: linux, arch: riscv64, runner: ubuntu-latest, host_arch: x64, ui: false, asset: morpheus_updater_tux_riscv64 }
+          - { os: linux, arch: riscv64, runner: ubuntu-24.04, host_arch: x64, ui: true, ui_platform: linux/riscv64, asset: morpheus_updater_tux_riscv64 }
           - { os: windows, arch: x64, runner: windows-latest, host_arch: x64, ui: true, cmake_args: -A x64, asset: morpheus_updater_win_x64.exe }
           - { os: windows, arch: arm64, runner: windows-11-arm, host_arch: arm64, ui: true, cmake_args: -A ARM64, asset: morpheus_updater_win_aarch64.exe }
           - { os: macos, arch: arm64, runner: macos-latest, host_arch: arm64, ui: true, asset: morpheus_updater_osx_aarch64 }
@@ -44,18 +54,51 @@ jobs:
           dart test
 
       - name: Install SDL3 build dependencies
-        if: matrix.os == 'linux' && matrix.ui
+        if: matrix.os == 'linux' && matrix.ui && !matrix.ui_platform
         run: |
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
-            libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev
+          sudo apt-get install -y $SDL3_BUILD_DEPS
+
+      # No hosted riscv64 runners: build the UI library in an emulated
+      # ubuntu:24.04 container (same glibc as the other Linux jobs), then embed
+      # it on the host like the native builds. Emulation makes this step slow.
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.ui_platform
+        with:
+          platforms: ${{ matrix.ui_platform }}
+
+      - name: Build UI library (emulated ${{ matrix.ui_platform }})
+        if: matrix.ui_platform
+        run: |
+          docker run --rm --platform ${{ matrix.ui_platform }} -e SDL3_BUILD_DEPS -v "$PWD:/src" -w /src ubuntu:24.04 bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends build-essential cmake pkg-config ca-certificates $SDL3_BUILD_DEPS
+            cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/native --config Release --parallel
+          '
+          sudo chown -R "$(id -u):$(id -g)" build
+          dart run tool/embed_assets.dart --ui-library build/native/out/morpheus_ui.so
 
       # Builds native/ and embeds it into lib/src/generated/ui_library.g.dart.
       # Without a UI the committed stub is used and the updater logs to stdout.
       - name: Build and embed UI library
-        if: matrix.ui
+        if: matrix.ui && !matrix.ui_platform
         shell: bash
         run: dart run tool/build_ui.dart --embed -- ${{ matrix.cmake_args }}
+
+      # The UI library links against the runner's glibc: if it needs a newer one
+      # than LINUX_MAX_GLIBC it fails to load on supported systems and the
+      # updater silently falls back to the console.
+      - name: Check UI library glibc requirement
+        if: matrix.os == 'linux' && matrix.ui
+        run: |
+          required=$(readelf -W --dyn-syms build/native/out/morpheus_ui.so | grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' | sort -Vu | tail -1)
+          echo "morpheus_ui.so requires glibc $required"
+          if [ "$(printf '%s\n' "$required" "$LINUX_MAX_GLIBC" | sort -V | tail -1)" != "$LINUX_MAX_GLIBC" ]; then
+            echo "::error::morpheus_ui.so requires glibc $required (> $LINUX_MAX_GLIBC)"
+            exit 1
+          fi
 
       - name: Compile
         shell: bash

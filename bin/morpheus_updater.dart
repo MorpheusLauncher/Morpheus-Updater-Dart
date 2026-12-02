@@ -16,11 +16,14 @@ Future<void> main(List<String> args) async {
   log.attach(window?.append ?? stdout.writeln);
   if (window != null) unawaited(window.closed.then((_) => exit(0)));
 
-  // 3. Update and launch Morpheus. On failure keep the window open so the
-  //    user can read the log.
-  if (await Updater(installation, log).run()) exit(0);
+  // 3. Update and launch Morpheus. On failure, or when there is no app to
+  //    launch on this platform (riscv64), keep the window open so the user
+  //    can read the log.
+  final updater = Updater(installation, log);
+  final success = await updater.run();
+  if (success && updater.package != null) exit(0);
   await window?.closed;
-  exit(1);
+  exit(success ? 0 : 1);
 }
 
 String _windowTitle() => 'Morpheus Installer [${BuildConfig.channel.label.toUpperCase()}]';

@@ -25,7 +25,12 @@ final class Updater {
   Future<bool> run() async {
     try {
       await _updateIfNeeded();
-      if (package != null) await launchApp(installation, log);
+      if (package != null) {
+        await launchApp(installation, log);
+      } else {
+        log('Morpheus Launcher GUI is not available for this platform.');
+        log('Launcher files are ready in ${installation.dir}');
+      }
       return true;
     } on UpdaterException catch (e) {
       log(e.message);

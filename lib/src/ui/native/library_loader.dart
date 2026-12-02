@@ -35,7 +35,8 @@ Future<DynamicLibrary?> loadUiLibrary(Installation installation) async {
     }
     await _deleteStaleCopies(dir, keep: file);
     return DynamicLibrary.open(file.path);
-  } on Object {
+  } on Object catch (e) {
+    stderr.writeln('Cannot load the UI library, falling back to the console: $e');
     return null;
   }
 }
