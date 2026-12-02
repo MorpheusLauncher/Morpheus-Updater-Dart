@@ -17,8 +17,10 @@ void main() {
   tearDown(() => temp.deleteSync(recursive: true));
 
   test('runs in place under `dart run` and cleans the previous binary', () async {
-    final old = File('${installation.updaterPath}.old')..writeAsStringSync('old');
-    final updater = SelfUpdater(installation, source: Uri.parse('http://127.0.0.1:9/never-called'));
+    // A plain binary: on macOS the previous updater is a whole .app bundle, covered below.
+    final linux = Installation(temp.path, const Host(HostOs.linux, HostArch.x64));
+    final old = File('${linux.updaterPath}.old')..writeAsStringSync('old');
+    final updater = SelfUpdater(linux, source: Uri.parse('http://127.0.0.1:9/never-called'));
 
     expect(await updater.run(const []), SelfUpdateResult.continueHere);
     expect(old.existsSync(), isFalse);
