@@ -9,7 +9,7 @@ void main() {
   test('extracted name carries the id and the platform extension', () {
     expect(extractedLibraryName(HostOs.windows, 'abc'), 'morpheus_ui-abc.dll');
     expect(extractedLibraryName(HostOs.linux, 'abc'), 'morpheus_ui-abc.so');
-    expect(extractedLibraryName(HostOs.macos, 'abc'), 'morpheus_ui-abc.dylib');
+    expect(extractedLibraryName(HostOs.macos, 'abc'), 'morpheus_ui-abc'); // the helper executable
   });
 
   group('resolveDevLibrary', () {
@@ -21,6 +21,7 @@ void main() {
     test('a folder resolves to the library inside it', () {
       expect(resolveDevLibrary(temp.path, HostOs.windows), p.join(temp.path, 'morpheus_ui.dll'));
       expect(resolveDevLibrary(temp.path, HostOs.linux), p.join(temp.path, 'morpheus_ui.so'));
+      expect(resolveDevLibrary(temp.path, HostOs.macos), p.join(temp.path, 'morpheus_ui'));
     });
 
     test('a file path is used as is', () {

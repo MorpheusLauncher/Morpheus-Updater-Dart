@@ -9,7 +9,8 @@ const nativeBuildDir = 'build/native';
 const nativeOutDir = '$nativeBuildDir/out';
 const buildConfigs = ['Debug', 'Release', 'RelWithDebInfo', 'MinSizeRel'];
 
-final _libraryName = RegExp(r'^morpheus_ui\.(dll|so|dylib)$');
+/// `morpheus_ui` alone is the macOS helper executable.
+final _libraryName = RegExp(r'^morpheus_ui(\.(dll|so))?$');
 
 final class BuildUiOptions {
   const BuildUiOptions({this.config = 'Release', this.embed = false, this.cmakeArgs = const []});
@@ -52,7 +53,7 @@ final class BuildUiOptions {
   }
 }
 
-/// The single `morpheus_ui.{dll,so,dylib}` produced in [outDir].
+/// The single `morpheus_ui.{dll,so}` (macOS: the `morpheus_ui` executable) produced in [outDir].
 String findUiLibrary(String outDir) {
   final dir = Directory(outDir);
   final matches = dir.existsSync()

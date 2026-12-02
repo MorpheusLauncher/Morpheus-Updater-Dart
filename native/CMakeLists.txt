@@ -19,8 +19,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
-add_library(morpheus_ui SHARED
-    src/api.cpp
+# macOS: a helper executable, because Cocoa needs the main thread that the Dart
+# VM keeps for itself (see src/host_main.cpp). Elsewhere: a library for FFI.
+if(APPLE)
+    add_executable(morpheus_ui src/host_main.cpp)
+else()
+    add_library(morpheus_ui SHARED src/api.cpp)
+endif()
+target_sources(morpheus_ui PRIVATE
     src/session.cpp
     src/log_store.cpp
     src/ui.cpp

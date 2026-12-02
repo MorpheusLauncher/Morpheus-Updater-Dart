@@ -20,23 +20,40 @@ const devLibraryEnv = 'MORPHEUS_UI_LIBRARY';
 ///
 /// When [devLibraryEnv] is set, that library is opened instead.
 Future<DynamicLibrary?> loadUiLibrary(Installation installation) async {
+  final path = await uiLibraryPath(installation);
+  if (path == null) return null;
+  try {
+    return DynamicLibrary.open(path);
+  } on Object catch (e) {
+    stderr.writeln('Cannot load the UI library ($path), falling back to the console: $e');
+    return null;
+  }
+}
+
+/// Path of the native UI: the [devLibraryEnv] override, or the embedded copy
+/// extracted into `<install>/lib`. On macOS it is the helper executable (see
+/// `process_window.dart`), elsewhere a library for [DynamicLibrary.open].
+/// Returns null when there is none.
+Future<String?> uiLibraryPath(Installation installation) async {
+  final os = installation.host.os;
   final devPath = Platform.environment[devLibraryEnv];
-  if (devPath != null && devPath.isNotEmpty) return _openDevLibrary(devPath, installation.host.os);
+  if (devPath != null && devPath.isNotEmpty) return p.absolute(resolveDevLibrary(devPath, os));
 
   final encoded = uiLibraryBase64;
   if (encoded == null) return null;
 
   try {
     final dir = Directory(installation.path('lib'));
-    final file = File(p.join(dir.path, extractedLibraryName(installation.host.os, uiLibraryId)));
+    final file = File(p.join(dir.path, extractedLibraryName(os, uiLibraryId)));
     if (!await file.exists()) {
       await dir.create(recursive: true);
       await file.writeAsBytes(base64Decode(encoded), flush: true);
     }
+    if (os == HostOs.macos) await _makeExecutable(file.path);
     await _deleteStaleCopies(dir, keep: file);
-    return DynamicLibrary.open(file.path);
+    return file.path;
   } on Object catch (e) {
-    stderr.writeln('Cannot load the UI library, falling back to the console: $e');
+    stderr.writeln('Cannot extract the UI library, falling back to the console: $e');
     return null;
   }
 }
@@ -47,19 +64,14 @@ String extractedLibraryName(HostOs os, String id) => '$_baseName-$id${_extension
 /// [path] as given in [devLibraryEnv]: the library itself, or the folder holding it.
 String resolveDevLibrary(String path, HostOs os) => FileSystemEntity.isDirectorySync(path) ? p.join(path, '$_baseName${_extension(os)}') : path;
 
-DynamicLibrary? _openDevLibrary(String path, HostOs os) {
-  final file = resolveDevLibrary(path, os);
-  try {
-    return DynamicLibrary.open(p.absolute(file));
-  } on Object catch (e) {
-    stderr.writeln('Cannot load UI library from $devLibraryEnv ($file): $e');
-    return null;
-  }
+Future<void> _makeExecutable(String path) async {
+  final result = await Process.run('chmod', ['755', path]);
+  if (result.exitCode != 0) throw FileSystemException('chmod failed: ${result.stderr}', path);
 }
 
 String _extension(HostOs os) => switch (os) {
   HostOs.windows => '.dll',
-  HostOs.macos => '.dylib',
+  HostOs.macos => '', // the helper executable
   HostOs.linux => '.so',
 };
 

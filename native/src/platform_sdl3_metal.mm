@@ -21,6 +21,17 @@ SDL_HitTestResult SDLCALL hitTest(SDL_Window *window, const SDL_Point *point, vo
     return ui::isDragArea(point->x, point->y, width) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
 }
 
+// The helper process is not an app bundle, so the Dock would show a generic
+// icon: use the updater's .ico (NSImage reads the ICO format).
+void setDockIcon(std::span<const unsigned char> ico) {
+    if (ico.empty()) return;
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytes:ico.data() length:ico.size()];
+        NSImage *image = [[NSImage alloc] initWithData:data];
+        if (image) [NSApp setApplicationIconImage:image];
+    }
+}
+
 class Sdl3MetalPlatform final : public Platform {
 public:
     bool initialize(const WindowOptions &options);
@@ -50,6 +61,7 @@ bool Sdl3MetalPlatform::initialize(const WindowOptions &options) {
     if (!window_ || !createDevice()) return false;
 
     SDL_SetWindowHitTest(window_, hitTest, nullptr);
+    setDockIcon(options.icon);
     ImGui_ImplSDL3_InitForMetal(window_);
     ImGui_ImplMetal_Init(device_);
     backendsReady_ = true;

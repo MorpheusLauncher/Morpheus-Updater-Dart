@@ -1,6 +1,6 @@
 name: morpheus_updater
 description: Native installer and updater for Morpheus Launcher.
-version: 0.1.3
+version: 0.1.4
 publish_to: none
 
 environment:

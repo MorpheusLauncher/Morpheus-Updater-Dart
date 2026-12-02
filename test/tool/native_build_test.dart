@@ -60,7 +60,7 @@ void main() {
     void touch(String name) => File(p.join(out.path, name)).writeAsStringSync('');
 
     test('finds the library for any platform', () {
-      for (final name in ['morpheus_ui.dll', 'morpheus_ui.so', 'morpheus_ui.dylib']) {
+      for (final name in ['morpheus_ui.dll', 'morpheus_ui.so', 'morpheus_ui']) {
         touch(name);
         expect(findUiLibrary(out.path), p.join(out.path, name));
         File(p.join(out.path, name)).deleteSync();

@@ -15,8 +15,9 @@ final class MorpheusUiBindings {
   final void Function() _pump;
   final int Function() _isOpen;
 
-  /// Creates the native window. On Windows/Linux the native side spawns its own
-  /// render thread; on macOS rendering happens in [pump].
+  /// Creates the native window; the native side renders on its own thread.
+  /// Not used on macOS, where the window lives in a helper process
+  /// (`process_window.dart`).
   bool open(String title, List<int> icon) => using((arena) {
     final iconBytes = arena<Uint8>(icon.length)..asTypedList(icon.length).setAll(0, icon);
     return _open(title.toNativeUtf8(allocator: arena), iconBytes, icon.length) != 0;
@@ -24,7 +25,7 @@ final class MorpheusUiBindings {
 
   void append(String line) => using((arena) => _append(line.toNativeUtf8(allocator: arena)));
 
-  /// Renders one frame on the calling thread (macOS only, no-op elsewhere).
+  /// No-op: kept for the C ABI (the native side renders on its own thread).
   void pump() => _pump();
 
   bool get isOpen => _isOpen() != 0;
