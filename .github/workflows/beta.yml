@@ -1,0 +1,19 @@
+name: Beta
+
+# Every push and pull request builds Beta; tags like v1.2.3-beta.1 publish a
+# Beta pre-release.
+on:
+  push:
+    branches: [master]
+    tags: ['v*-beta*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      beta: true

@@ -1,18 +1,17 @@
+# Reusable build: called by stable.yml and beta.yml, which pick the channel.
 name: Build
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: write
+  workflow_call:
+    inputs:
+      beta:
+        description: Build the Beta channel instead of Stable.
+        type: boolean
+        required: true
 
 env:
   # Release channel of this build: 'true' for Beta, 'false' for Stable.
-  MORPHEUS_BETA: 'true'
+  MORPHEUS_BETA: ${{ inputs.beta }}
   # Newest glibc the Linux UI library may depend on. The Flutter launcher itself
   # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
   # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
@@ -193,3 +192,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          prerelease: ${{ inputs.beta }}

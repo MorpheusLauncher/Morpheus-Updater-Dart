@@ -1,0 +1,16 @@
+name: Stable
+
+# Stable releases come from tags like v1.2.3 (beta tags are left to beta.yml).
+on:
+  push:
+    tags: ['v*', '!v*-beta*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      beta: false
