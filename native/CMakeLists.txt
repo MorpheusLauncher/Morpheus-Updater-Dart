@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 
-# Oldest macOS the UI helper runs on: the launcher GUI needs 13.5 anyway.
+# Oldest macOS the UI helper runs on: the Dart runtime itself needs 14.0.
 # Without it clang targets the build machine's SDK. Must be set before project().
 # Keep in step with MACOS_MIN_VERSION in .github/workflows/build.yml.
-set(CMAKE_OSX_DEPLOYMENT_TARGET "13.5" CACHE STRING "Minimum macOS version")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS version")
 
 project(morpheus_ui LANGUAGES C CXX)
 

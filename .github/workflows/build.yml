@@ -16,9 +16,10 @@ env:
   # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
   # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
   LINUX_MAX_GLIBC: '2.39'
-  # Oldest macOS the updater supports, the same as the launcher GUI. The UI
+  # Oldest macOS the updater supports. Set by the Dart runtime (Dart 3.14 builds
+  # it with mac_sdk_min 14.0), not by us: the launcher GUI alone needs 13.5. The UI
   # helper's deployment target is set in native/CMakeLists.txt: keep in step.
-  MACOS_MIN_VERSION: '13.5'
+  MACOS_MIN_VERSION: '14.0'
   SDL3_BUILD_DEPS: >-
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
     libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev
