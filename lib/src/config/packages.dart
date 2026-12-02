@@ -11,13 +11,13 @@ final class GuiPackage {
   final String file;
   final PackageFormat format;
 
-  /// `morpheus_<os>_<arch>.<zip|dmg>` under `/downloads/launcher/<channel>/`.
+  /// `morpheus_<os>_<arch>.zip` under `/downloads/launcher/<channel>/`, except
+  /// on macOS: one `morpheus_osx_universal.dmg` holding a universal `.app`.
   static GuiPackage? forHost(Host host) => switch ((host.os, host.arch)) {
     (HostOs.windows, _) when host.isLegacyWindows => const GuiPackage.zip('morpheus_win_legacy.zip'),
     (HostOs.windows, HostArch.x64) => const GuiPackage.zip('morpheus_win_x64.zip'),
     (HostOs.windows, HostArch.arm64) => const GuiPackage.zip('morpheus_win_aarch64.zip'),
-    (HostOs.macos, HostArch.x64) => const GuiPackage.dmg('morpheus_mac_x64.dmg'),
-    (HostOs.macos, HostArch.arm64) => const GuiPackage.dmg('morpheus_mac_aarch64.dmg'),
+    (HostOs.macos, _) => const GuiPackage.dmg('morpheus_osx_universal.dmg'),
     (HostOs.linux, HostArch.x64) => const GuiPackage.zip('morpheus_tux_x64.zip'),
     (HostOs.linux, HostArch.arm64) => const GuiPackage.zip('morpheus_tux_aarch64.zip'),
     (_, HostArch.riscv64) => null,

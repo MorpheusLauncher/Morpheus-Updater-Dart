@@ -17,10 +17,11 @@ void main() {
       expect(package.file, 'morpheus_win_legacy.zip');
     });
 
-    test('macOS ships a dmg per architecture', () {
-      expect(GuiPackage.forHost(const Host(HostOs.macos, HostArch.x64))?.file, 'morpheus_mac_x64.dmg');
-      final package = GuiPackage.forHost(const Host(HostOs.macos, HostArch.arm64))!;
-      expect((package.file, package.format), ('morpheus_mac_aarch64.dmg', PackageFormat.dmg));
+    test('macOS ships one universal dmg for both architectures', () {
+      for (final arch in [HostArch.x64, HostArch.arm64]) {
+        final package = GuiPackage.forHost(Host(HostOs.macos, arch))!;
+        expect((package.file, package.format), ('morpheus_osx_universal.dmg', PackageFormat.dmg));
+      }
     });
 
     test('riscv64 has no GUI build', () {
