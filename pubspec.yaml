@@ -1,0 +1,16 @@
+name: morpheus_updater
+description: Native installer and updater for Morpheus Launcher.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  archive: ^4.0.0
+  ffi: ^2.2.0
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.33.0

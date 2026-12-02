@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+*.exe
+
+# IntelliJ: keep only the shared run configurations
+.idea/*
+!.idea/runConfigurations/
+*.iml

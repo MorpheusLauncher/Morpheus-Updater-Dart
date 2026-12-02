@@ -1,0 +1,4 @@
+tags:
+  # Spawns `dart run` for the real tool entry points (slower).
+  process:
+    timeout: 2x

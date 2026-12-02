@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.os }}-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: x64, runner: ubuntu-latest, host_arch: x64, ui: true, asset: morpheus_updater_tux_x64 }
+          - { os: linux, arch: arm64, runner: ubuntu-24.04-arm, host_arch: arm64, ui: true, asset: morpheus_updater_tux_aarch64 }
+          - { os: linux, arch: riscv64, runner: ubuntu-latest, host_arch: x64, ui: false, asset: morpheus_updater_tux_riscv64 }
+          - { os: windows, arch: x64, runner: windows-latest, host_arch: x64, ui: true, cmake_args: -A x64, asset: morpheus_updater_win_x64.exe }
+          - { os: windows, arch: arm64, runner: windows-11-arm, host_arch: arm64, ui: true, cmake_args: -A ARM64, asset: morpheus_updater_win_aarch64.exe }
+          - { os: macos, arch: arm64, runner: macos-latest, host_arch: arm64, ui: true, asset: morpheus_updater_osx_aarch64 }
+          - { os: macos, arch: x64, runner: macos-15-intel, host_arch: x64, ui: true, asset: morpheus_updater_osx_x64 }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+          architecture: ${{ matrix.host_arch }}
+
+      - run: dart pub get
+
+      - name: Check
+        if: matrix.os == 'linux' && matrix.arch == 'x64'
+        run: |
+          dart format --output=none --set-exit-if-changed .
+          dart analyze
+          dart test
+
+      - name: Install SDL3 build dependencies
+        if: matrix.os == 'linux' && matrix.ui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev
+
+      # Builds native/ and embeds it into lib/src/generated/ui_library.g.dart.
+      # Without a UI the committed stub is used and the updater logs to stdout.
+      - name: Build and embed UI library
+        if: matrix.ui
+        shell: bash
+        run: dart run tool/build_ui.dart --embed -- ${{ matrix.cmake_args }}
+
+      - name: Compile
+        shell: bash
+        run: |
+          mkdir -p dist
+          dart compile exe bin/morpheus_updater.dart --target-os=${{ matrix.os }} --target-arch=${{ matrix.arch }} -o dist/${{ matrix.asset }}
+
+      - name: Hide console window
+        if: matrix.os == 'windows'
+        run: dart run tool/windows_gui_subsystem.dart dist/${{ matrix.asset }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
