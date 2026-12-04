@@ -2,7 +2,7 @@
 build/
 *.exe
 
-# IntelliJ: keep only the shared run configurations
+# IntelliJ: keep only the shared run configurations and the module definition
 .idea/*
 !.idea/runConfigurations/
-*.iml
+!.idea/modules.xml
