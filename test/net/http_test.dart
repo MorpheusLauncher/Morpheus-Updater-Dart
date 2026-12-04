@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:morpheus_updater/src/errors.dart';
+import 'package:morpheus_updater/src/core/errors.dart';
 import 'package:morpheus_updater/src/net/http.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

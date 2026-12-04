@@ -100,7 +100,7 @@ The updater downloads the platform-specific Morpheus package together with the l
 
 ZIP archives are extracted directly into the Morpheus installation directory. On macOS the DMG is mounted, the application bundle is copied with `ditto` and the quarantine attribute is removed.
 
-Files are initially written using a temporary `.part` extension and renamed after the download has completed.
+Files are initially written using a temporary `.part` extension and renamed after the download has completed, only if their SHA-256 matches the one published in `/api/hashes`. A file that does not match, or that the server does not list, is deleted and the update fails: the installed version, if any, is launched instead.
 
 > [!NOTE]
 > RISC-V has no graphical frontend build: the updater installs the launcher components and runs without a window, logging to the console.
@@ -114,7 +114,19 @@ Each build targets one release channel, shown in the window title:
 
 The latest version of each channel is read from `/api/versions` (`{"stable": "…", "beta": "…"}`).
 
-The updater updates itself from the binaries linked on the website (`Morpheus-Stable.exe` on Windows, `Morpheus-Stable` on Linux, `Morpheus-Stable.dmg` on macOS, and the Beta equivalents). They are published for Windows x64, Linux x64 and macOS; builds for other platforms are relocated into the installation directory but do not update themselves.
+The files of each channel and their SHA-256 are read from `/api/hashes`:
+
+```json
+{
+  "stable": {
+    "updater":  { "windows-x64": { "url": "…", "sha256": "…" }, "linux-arm64": { … }, "macos": { … } },
+    "launcher": { "Launcher.jar": { "url": "…", "sha256": "…" }, "morpheus_win_x64.zip": { … } }
+  },
+  "beta": { … }
+}
+```
+
+The updater updates itself from the `updater` entry of its platform (`windows-<arch>`, `linux-<arch>`, or `macos` for the universal DMG). Platforms with no entry are relocated into the installation directory but do not update themselves.
 
 The channel is chosen at compile time with the `MORPHEUS_BETA` define (see **Compiling from source** below).
 
@@ -324,10 +336,13 @@ dart test -x process     # skip the slower tests that spawn the tools
 
 ```text
 bin/morpheus_updater.dart   entry point: relocation → GUI → update → launch
-lib/src/update/             version check, downloads, launcher startup
-lib/src/install/            installation directory, self-update, shortcuts, DMG/ZIP
-lib/src/linux/              distro detection, dependencies, libjsoncpp symlinks
+lib/src/core/               shared by every OS: host, installation directory, build config, log
+lib/src/net/                server: HTTP downloads with SHA-256 check, /api/versions, /api/hashes
+lib/src/update/             update flow: version check, downloads, install, self-update, launch
 lib/src/ui/                 GUI entry point (gui.dart) and FFI bindings
+lib/src/platforms/windows/  Win32 bindings, hidden processes, desktop .lnk
+lib/src/platforms/linux/    distro detection, dependencies, libjsoncpp symlinks, .desktop entry
+lib/src/platforms/macos/    DMG mounting, UI helper process
 native/                     ImGui window: layout and theme in src/ui.cpp
 tool/                       build, embedding and packaging tools
 test/                       test suite

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:morpheus_updater/src/host/host.dart';
+import 'package:morpheus_updater/src/core/host.dart';
 import 'package:morpheus_updater/src/ui/native/library_loader.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/host.dart';
+import '../../core/installation.dart';
 import '../../generated/ui_library.g.dart';
-import '../../host/host.dart';
-import '../../install/installation.dart';
 
 const _baseName = 'morpheus_ui';
 
@@ -32,7 +32,7 @@ Future<DynamicLibrary?> loadUiLibrary(Installation installation) async {
 
 /// Path of the native UI: the [devLibraryEnv] override, or the embedded copy
 /// extracted into `<install>/lib`. On macOS it is the helper executable (see
-/// `process_window.dart`), elsewhere a library for [DynamicLibrary.open].
+/// `platforms/macos/process_window.dart`), elsewhere a library for [DynamicLibrary.open].
 /// Returns null when there is none.
 Future<String?> uiLibraryPath(Installation installation) async {
   final os = installation.host.os;

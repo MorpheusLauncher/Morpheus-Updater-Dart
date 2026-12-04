@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
-import '../errors.dart';
+import '../core/errors.dart';
 
 final class DownloadResult {
   const DownloadResult({required this.notModified, this.etag});

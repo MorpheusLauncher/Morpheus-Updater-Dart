@@ -17,7 +17,7 @@ final class MorpheusUiBindings {
 
   /// Creates the native window; the native side renders on its own thread.
   /// Not used on macOS, where the window lives in a helper process
-  /// (`process_window.dart`).
+  /// (`platforms/macos/process_window.dart`).
   bool open(String title, List<int> icon) => using((arena) {
     final iconBytes = arena<Uint8>(icon.length)..asTypedList(icon.length).setAll(0, icon);
     return _open(title.toNativeUtf8(allocator: arena), iconBytes, icon.length) != 0;

@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import '../errors.dart';
-import '../host/host.dart';
-import '../install/installation.dart';
-import '../logging/updater_log.dart';
+import '../core/errors.dart';
+import '../core/host.dart';
+import '../core/installation.dart';
+import '../core/updater_log.dart';
 
 const _closeDelay = Duration(seconds: 2);
 

@@ -1,12 +1,12 @@
 import 'dart:convert';
 
+import '../core/host.dart';
+import '../core/installation.dart';
 import '../generated/assets.g.dart';
-import '../host/host.dart';
-import '../install/installation.dart';
+import '../platforms/macos/process_window.dart';
 import 'imgui_window.dart';
 import 'native/library_loader.dart';
 import 'native/morpheus_ui_bindings.dart';
-import 'process_window.dart';
 import 'updater_window.dart';
 
 export 'updater_window.dart';

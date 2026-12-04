@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import '../config/build_config.dart';
-import '../config/packages.dart';
-import '../install/installation.dart';
-import '../install/package_installer.dart';
-import '../logging/updater_log.dart';
+import '../core/build_config.dart';
+import '../core/installation.dart';
+import '../core/packages.dart';
+import '../core/updater_log.dart';
 import '../net/http.dart';
-import 'release_catalog.dart';
+import '../net/release_catalog.dart';
+import 'package_installer.dart';
 
 const _catalogTimeout = Duration(seconds: 10);
 

@@ -1,14 +1,14 @@
-import '../config/build_config.dart';
-import '../config/packages.dart';
-import '../errors.dart';
-import '../host/host.dart';
-import '../host/process.dart';
-import '../install/installation.dart';
-import '../linux/dependencies.dart';
-import '../logging/updater_log.dart';
+import '../core/build_config.dart';
+import '../core/errors.dart';
+import '../core/host.dart';
+import '../core/installation.dart';
+import '../core/packages.dart';
+import '../core/process.dart';
+import '../core/updater_log.dart';
+import '../net/remote_versions.dart';
+import '../platforms/linux/dependencies.dart';
 import 'downloader.dart';
 import 'launcher.dart';
-import 'remote_versions.dart';
 
 const _versionCheckTimeout = Duration(seconds: 5);
 

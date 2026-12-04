@@ -1,7 +1,7 @@
 // macOS entry point. Cocoa only works on the process main thread, and the Dart
 // VM keeps that thread for itself (main() runs on a pool thread), so on macOS
 // the window lives in this helper process instead of a library loaded via FFI.
-// The Dart side is lib/src/ui/process_window.dart.
+// The Dart side is lib/src/platforms/macos/process_window.dart.
 //
 // Usage:  morpheus_ui <title> [<icon.ico>]
 // stdin:  one log line per line; '\' and newlines escaped as "\\" and "\n".
