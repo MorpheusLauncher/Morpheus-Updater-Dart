@@ -1,9 +1,12 @@
 name: Stable
 
-# Stable releases come from tags like v1.2.3 (beta tags are left to beta.yml).
+# Every push and pull request builds Stable, like Beta; tags like v1.2.3
+# publish a Stable release (beta tags are left to beta.yml).
 on:
   push:
+    branches: [master]
     tags: ['v*', '!v*-beta*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
