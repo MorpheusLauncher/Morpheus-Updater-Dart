@@ -66,6 +66,25 @@ void main() {
       expect(downloadFile(client, url('/not-modified'), p.join(temp.path, 'x')), throwsA(isA<UpdaterException>()));
     });
 
+    test('keeps the file when the SHA-256 matches', () async {
+      final path = p.join(temp.path, 'file.zip');
+      // sha256('payload')
+      const hash = '239f59ed55e737c77147cf55ad0c1b030b6d7ee748a7426952f9b852d5a935e5';
+      await downloadFile(client, url('/file'), path, expectedSha256: hash);
+      expect(File(path).readAsStringSync(), 'payload');
+    });
+
+    test('a SHA-256 mismatch throws and leaves nothing behind', () async {
+      final path = p.join(temp.path, 'file.zip');
+      File(path).writeAsStringSync('previous');
+      await expectLater(
+        downloadFile(client, url('/file'), path, expectedSha256: '0' * 64),
+        throwsA(isA<UpdaterException>().having((e) => e.message, 'message', contains('SHA-256'))),
+      );
+      expect(File(path).readAsStringSync(), 'previous', reason: 'the old file stays');
+      expect(File('$path.part').existsSync(), isFalse);
+    });
+
     test('HTTP errors throw and leave nothing behind', () async {
       final path = p.join(temp.path, 'missing.zip');
       await expectLater(downloadFile(client, url('/missing'), path), throwsA(isA<UpdaterException>().having((e) => e.message, 'message', contains('404'))));

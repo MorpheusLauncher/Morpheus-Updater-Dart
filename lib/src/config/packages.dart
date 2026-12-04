@@ -1,5 +1,4 @@
 import '../host/host.dart';
-import 'build_config.dart';
 
 enum PackageFormat { zip, dmg }
 
@@ -24,16 +23,13 @@ final class GuiPackage {
   };
 }
 
-/// Name of the updater the website serves for [host] on [channel], or null
-/// when there is none, in which case the updater does not update itself:
-/// `Morpheus-<Channel>.exe` on Windows, `Morpheus-<Channel>` on Linux and
-/// `Morpheus-<Channel>.dmg` on macOS (a `.app` inside a DMG, see
-/// [macosUpdaterSlice]).
-String? updaterBinary(Host host, ReleaseChannel channel) => switch ((host.os, host.arch)) {
-  (HostOs.windows, HostArch.x64) => 'Morpheus-${channel.label}.exe',
-  (HostOs.linux, HostArch.x64) => 'Morpheus-${channel.label}',
-  (HostOs.macos, _) => 'Morpheus-${channel.label}.dmg',
-  _ => null,
+/// Key of the updater for [host] in the `updater` files of `/api/hashes`:
+/// `windows-<arch>`, `linux-<arch>`, or `macos` for the one universal DMG
+/// (a `.app` inside a DMG, see [macosUpdaterSlice]).
+String? updaterPlatform(Host host) => switch ((host.os, host.arch)) {
+  (HostOs.macos, _) => 'macos',
+  (HostOs.windows, HostArch.riscv64) => null,
+  (HostOs.windows, final arch) || (HostOs.linux, final arch) => '${host.os.name}-${arch.name}',
 };
 
 /// The updater for [arch] inside the `Contents/MacOS` folder of the `.app` in

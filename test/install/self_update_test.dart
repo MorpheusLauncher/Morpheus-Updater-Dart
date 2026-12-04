@@ -3,8 +3,11 @@ import 'dart:io';
 import 'package:morpheus_updater/src/host/host.dart';
 import 'package:morpheus_updater/src/install/installation.dart';
 import 'package:morpheus_updater/src/install/self_update.dart';
+import 'package:morpheus_updater/src/update/release_catalog.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
+
+final _neverCalled = RemoteFile(Uri.parse('http://127.0.0.1:9/never-called'), '0' * 64);
 
 void main() {
   late Directory temp;
@@ -19,7 +22,7 @@ void main() {
   test('runs in place under `dart run` and cleans the previous binary', () async {
     final linux = Installation(temp.path, const Host(HostOs.linux, HostArch.x64));
     final old = File('${linux.updaterPath}.old')..writeAsStringSync('old');
-    final updater = SelfUpdater(linux, source: Uri.parse('http://127.0.0.1:9/never-called'));
+    final updater = SelfUpdater(linux, source: _neverCalled);
 
     expect(await updater.run(const []), SelfUpdateResult.continueHere);
     expect(old.existsSync(), isFalse);
@@ -31,7 +34,7 @@ void main() {
     final legacyOld = Directory('${mac.legacyUpdaterBundlePath}.old')..createSync();
     final old = File('${mac.updaterPath}.old')..writeAsStringSync('old');
 
-    expect(await SelfUpdater(mac, source: Uri.parse('http://127.0.0.1:9/never-called')).run(const []), SelfUpdateResult.continueHere);
+    expect(await SelfUpdater(mac, source: _neverCalled).run(const []), SelfUpdateResult.continueHere);
     expect(Directory(mac.legacyUpdaterBundlePath).existsSync(), isFalse);
     expect(legacy.existsSync(), isFalse);
     expect(legacyOld.existsSync(), isFalse);
@@ -39,7 +42,7 @@ void main() {
   });
 
   test('the skip flag also runs in place', () async {
-    final updater = SelfUpdater(installation, source: Uri.parse('http://127.0.0.1:9/never-called'));
+    final updater = SelfUpdater(installation, source: _neverCalled);
     expect(await updater.run(const [SelfUpdater.skipFlag]), SelfUpdateResult.continueHere);
   });
 }

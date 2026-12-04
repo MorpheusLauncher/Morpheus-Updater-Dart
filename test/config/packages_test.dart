@@ -1,4 +1,3 @@
-import 'package:morpheus_updater/src/config/build_config.dart';
 import 'package:morpheus_updater/src/config/packages.dart';
 import 'package:morpheus_updater/src/host/host.dart';
 import 'package:test/test.dart';
@@ -29,18 +28,18 @@ void main() {
     });
   });
 
-  group('updaterBinary', () {
-    test('uses the website names for Windows and Linux x64', () {
-      expect(updaterBinary(const Host(HostOs.windows, HostArch.x64), ReleaseChannel.stable), 'Morpheus-Stable.exe');
-      expect(updaterBinary(const Host(HostOs.windows, HostArch.x64), ReleaseChannel.beta), 'Morpheus-Beta.exe');
-      expect(updaterBinary(const Host(HostOs.linux, HostArch.x64), ReleaseChannel.stable), 'Morpheus-Stable');
-      expect(updaterBinary(const Host(HostOs.linux, HostArch.x64), ReleaseChannel.beta), 'Morpheus-Beta');
+  group('updaterPlatform', () {
+    test('matches the updater keys of /api/hashes', () {
+      expect(updaterPlatform(const Host(HostOs.windows, HostArch.x64)), 'windows-x64');
+      expect(updaterPlatform(const Host(HostOs.windows, HostArch.arm64)), 'windows-arm64');
+      expect(updaterPlatform(const Host(HostOs.linux, HostArch.x64)), 'linux-x64');
+      expect(updaterPlatform(const Host(HostOs.linux, HostArch.arm64)), 'linux-arm64');
+      expect(updaterPlatform(const Host(HostOs.linux, HostArch.riscv64)), 'linux-riscv64');
     });
 
     test('macOS uses one universal DMG for both architectures', () {
       for (final arch in [HostArch.x64, HostArch.arm64]) {
-        expect(updaterBinary(Host(HostOs.macos, arch), ReleaseChannel.stable), 'Morpheus-Stable.dmg');
-        expect(updaterBinary(Host(HostOs.macos, arch), ReleaseChannel.beta), 'Morpheus-Beta.dmg');
+        expect(updaterPlatform(Host(HostOs.macos, arch)), 'macos');
       }
     });
 
@@ -48,12 +47,6 @@ void main() {
       // Must match the names the macos-app job of build.yml and native/macos_launcher use.
       expect(macosUpdaterSlice(HostArch.arm64), 'morpheus_updater-arm64');
       expect(macosUpdaterSlice(HostArch.x64), 'morpheus_updater-x64');
-    });
-
-    test('is null where the website publishes no binary', () {
-      for (final host in const [Host(HostOs.windows, HostArch.arm64), Host(HostOs.linux, HostArch.arm64), Host(HostOs.linux, HostArch.riscv64)]) {
-        expect(updaterBinary(host, ReleaseChannel.stable), isNull, reason: '$host');
-      }
     });
   });
 }

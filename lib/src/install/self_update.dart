@@ -3,33 +3,37 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../config/build_config.dart';
-import '../config/endpoints.dart';
 import '../config/packages.dart';
 import '../errors.dart';
 import '../host/host.dart';
 import '../host/process.dart';
 import '../net/http.dart';
+import '../update/release_catalog.dart';
 import 'installation.dart';
 import 'macos_dmg.dart';
 
 enum SelfUpdateResult { continueHere, installed, updated }
 
 final class SelfUpdater {
-  SelfUpdater(this.installation, {ReleaseChannel channel = BuildConfig.channel, Uri? source}) : source = source ?? _defaultSource(installation, channel);
+  SelfUpdater(this.installation, {this.channel = BuildConfig.channel, this.source});
 
   static const skipFlag = '--skip-self-update';
   static const _checkTimeout = Duration(seconds: 5);
 
   final Installation installation;
+  final ReleaseChannel channel;
 
-  /// Where the latest updater is downloaded from; null when none is published
-  /// for this host, so the running binary is only relocated. On macOS a DMG
-  /// whose `.app` holds the binary (see [macosUpdaterSlice]).
-  final Uri? source;
+  /// Overrides the updater listed in `/api/hashes` (tests).
+  final RemoteFile? source;
 
-  static Uri? _defaultSource(Installation installation, ReleaseChannel channel) {
-    final binary = updaterBinary(installation.host, channel);
-    return binary == null ? null : Endpoints.updaterFile(channel, binary);
+  /// The latest updater and its SHA-256; null when none is published for this
+  /// host, so the running binary is only relocated. On macOS a DMG whose `.app`
+  /// holds the binary (see [macosUpdaterSlice]).
+  Future<RemoteFile?> _latest() async {
+    if (source != null) return source;
+    final platform = updaterPlatform(installation.host);
+    if (platform == null) return null;
+    return (await fetchReleaseCatalog(channel, timeout: _checkTimeout)).updater[platform];
   }
 
   String get _installedExe => installation.updaterPath;
@@ -79,15 +83,22 @@ final class SelfUpdater {
     await _writeEtag(null);
   }
 
+  /// Any failure (server unreachable, hash mismatch, …) keeps the current
+  /// binary.
   Future<bool> _downloadLatest() async {
-    final source = this.source;
-    if (source == null) return false;
+    final RemoteFile? latest;
+    try {
+      latest = await _latest();
+    } catch (_) {
+      return false;
+    }
+    if (latest == null) return false;
     final etag = await File(_installedExe).exists() ? await _readEtag() : null;
     final client = HttpClient()..connectionTimeout = _checkTimeout;
 
     try {
       await _delete(_stagedPath);
-      final result = await downloadFile(client, source, _isMacos ? _dmgPath : _stagedPath, ifNoneMatch: etag);
+      final result = await downloadFile(client, latest.url, _isMacos ? _dmgPath : _stagedPath, ifNoneMatch: etag, expectedSha256: latest.sha256);
       if (result.notModified) return false;
       if (_isMacos) await copyFileFromDmg(_dmgPath, p.join('Contents', 'MacOS', macosUpdaterSlice(installation.host.arch)), _stagedPath);
       if (!await File(_stagedPath).exists()) throw const UpdaterException('Downloaded updater has no executable.');
