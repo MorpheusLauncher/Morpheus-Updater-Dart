@@ -160,7 +160,16 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Build app bundle and DMG
+      # Signed with the Developer ID certificate and notarized when the secrets
+      # are set (beta.yml and stable.yml pass them with `secrets: inherit`).
+      - name: Build, sign and notarize app bundle and DMG
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
         run: |
           if [ "$MORPHEUS_BETA" = true ]; then label=Beta; else label=Stable; fi
           app="dmg/Morpheus $label.app"
@@ -202,15 +211,55 @@ jobs:
           PLIST
           plutil -lint "$app/Contents/Info.plist"
 
-          # Ad-hoc signature: Apple Silicon refuses to run unsigned code. It
-          # covers the launcher; the thin updaters keep their own (linker) ad-hoc
-          # signatures, which stay valid once self-update copies one out.
-          codesign --force --sign - "$app"
+          # Signed inside out: the thin updaters on their own (self-update copies
+          # one out of the bundle, and it must stay signed), then the bundle,
+          # which signs the launcher and seals the rest.
+          if [ -n "$MACOS_CERTIFICATE_P12" ]; then
+            security create-keychain -p ci signing.keychain
+            security set-keychain-settings -lut 3600 signing.keychain
+            security unlock-keychain -p ci signing.keychain
+            security list-keychains -d user -s signing.keychain $(security list-keychains -d user | tr -d '"')
+            echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k signing.keychain -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci signing.keychain >/dev/null
+            rm "$RUNNER_TEMP/cert.p12"
+            # Hardened runtime and a secure timestamp: both required by notarization.
+            sign() { codesign --force --options runtime --timestamp --keychain signing.keychain --sign "$MACOS_SIGNING_IDENTITY" "$@"; }
+          else
+            # No certificate (e.g. pull requests from forks): ad-hoc, since Apple
+            # Silicon refuses to run unsigned code. Users then need "Open Anyway".
+            echo "::warning::MACOS_CERTIFICATE_P12 not set: the DMG is ad-hoc signed and not notarized"
+            sign() { codesign --force --sign - "$@"; }
+          fi
+
+          sign "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
+          sign "$app"
           codesign --verify --strict --verbose=2 "$app"
-          codesign --verify --verbose "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
+          codesign --verify --strict --verbose "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
 
           mkdir -p out
-          hdiutil create -volname "Morpheus $label" -srcfolder dmg -ov -format UDZO "out/Morpheus-$label.dmg"
+          dmg="out/Morpheus-$label.dmg"
+          hdiutil create -volname "Morpheus $label" -srcfolder dmg -ov -format UDZO "$dmg"
+
+          if [ -n "$MACOS_CERTIFICATE_P12" ]; then
+            sign "$dmg"
+            echo "$APPSTORE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            # --wait returns 0 even when Apple rejects the upload: check the status.
+            xcrun notarytool submit "$dmg" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID" \
+              --wait --timeout 30m --output-format json | tee notary.json
+            id=$(plutil -extract id raw notary.json)
+            status=$(plutil -extract status raw notary.json)
+            if [ "$status" != Accepted ]; then
+              xcrun notarytool log "$id" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
+              echo "::error::Notarization $status"
+              exit 1
+            fi
+            rm "$RUNNER_TEMP/AuthKey.p8"
+            # Attach the ticket to the DMG, so Gatekeeper accepts it offline too.
+            xcrun stapler staple "$dmg"
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

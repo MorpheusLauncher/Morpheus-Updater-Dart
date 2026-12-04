@@ -166,6 +166,8 @@ Morpheus Launcher is installed as a regular `.app` bundle and started through `o
 
 The updater itself is distributed as `Morpheus-<Channel>.dmg`, holding one `Morpheus <Channel>.app` for Intel and Apple Silicon. Dart executables cannot be merged with `lipo` (the runtime locates its snapshot by file offset, which moves inside a fat binary), so `Contents/MacOS` holds both thin updaters, `morpheus_updater-x64` and `morpheus_updater-arm64`, plus a small universal launcher, `morpheus_updater` (`native/macos_launcher`), that runs the one matching the CPU. When started from the DMG, or from wherever the user copied it, the updater installs itself as a bare `morpheus_updater` binary in the installation directory, like on Linux; self-updates download the DMG again and copy out the binary for the host architecture. The `morpheus_updater.app` bundle older versions installed there is removed.
 
+CI signs the binaries, the bundle and the DMG with a Developer ID certificate and notarizes the DMG when the repository has the `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `APPSTORE_API_KEY_P8`, `APPSTORE_API_KEY_ID` and `APPSTORE_API_ISSUER_ID` secrets; without them (for example in pull requests from forks) it falls back to an ad-hoc signature, and Gatekeeper asks users to confirm on first launch.
+
 ## 🐧 Linux dependency handling
 
 On Linux, Morpheus Updater performs basic checks for native libraries required by the launcher.
