@@ -140,9 +140,14 @@ jobs:
           name: ${{ matrix.asset }}
           path: dist/*
 
-  # The website serves macOS as Morpheus-<Channel>.dmg holding one universal
-  # (Intel + Apple Silicon) Morpheus <Channel>.app. Its executable must be
-  # Contents/MacOS/morpheus_updater: self-update looks for that name.
+  # The website serves macOS as Morpheus-<Channel>.dmg holding one Morpheus
+  # <Channel>.app for Intel and Apple Silicon. The Dart binaries cannot be merged
+  # with lipo (the runtime finds its snapshot by file offset, which moves in a fat
+  # file), so Contents/MacOS holds both thin updaters as morpheus_updater-x64 and
+  # morpheus_updater-arm64 (self-update copies the matching one out, see
+  # macosUpdaterSlice) and a small universal launcher, morpheus_updater, that
+  # runs the right one. Updaters up to 0.1.10 install the whole bundle and run
+  # morpheus_updater, so that name stays.
   macos-app:
     needs: build
     runs-on: macos-15
@@ -161,9 +166,13 @@ jobs:
           app="dmg/Morpheus $label.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-          lipo -create dist/morpheus_updater_osx_x64 dist/morpheus_updater_osx_aarch64 -output "$app/Contents/MacOS/morpheus_updater"
-          chmod +x "$app/Contents/MacOS/morpheus_updater"
-          lipo -info "$app/Contents/MacOS/morpheus_updater"
+          macos="$app/Contents/MacOS"
+          cp dist/morpheus_updater_osx_x64 "$macos/morpheus_updater-x64"
+          cp dist/morpheus_updater_osx_aarch64 "$macos/morpheus_updater-arm64"
+          clang -O2 -Wall -Wextra -Werror -arch x86_64 -arch arm64 -mmacosx-version-min=$MACOS_MIN_VERSION \
+            native/macos_launcher/main.c -o "$macos/morpheus_updater"
+          chmod +x "$macos"/morpheus_updater*
+          lipo -info "$macos"/morpheus_updater*
 
           mkdir icon.iconset
           sips -s format png assets/morpheus.ico --out icon.png
@@ -193,9 +202,12 @@ jobs:
           PLIST
           plutil -lint "$app/Contents/Info.plist"
 
-          # Ad-hoc signature: Apple Silicon refuses to run unsigned code.
+          # Ad-hoc signature: Apple Silicon refuses to run unsigned code. It
+          # covers the launcher; the thin updaters keep their own (linker) ad-hoc
+          # signatures, which stay valid once self-update copies one out.
           codesign --force --sign - "$app"
-          codesign --verify --verbose "$app"
+          codesign --verify --strict --verbose=2 "$app"
+          codesign --verify --verbose "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
 
           mkdir -p out
           hdiutil create -volname "Morpheus $label" -srcfolder dmg -ov -format UDZO "out/Morpheus-$label.dmg"

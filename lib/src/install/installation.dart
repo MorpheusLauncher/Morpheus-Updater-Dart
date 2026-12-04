@@ -17,12 +17,13 @@ final class Installation {
 
   String get appPath => path(host.launcherApp);
 
-  /// What self-update installs and replaces: the `.app` bundle on macOS, the
-  /// executable elsewhere.
-  String get updaterInstallPath => path(host.updaterBundle ?? host.updaterExe);
+  /// The updater executable, a bare binary on every OS (on macOS too: only the
+  /// copy the user downloads is wrapped in a `.app`).
+  String get updaterPath => path(host.updaterExe);
 
-  /// The updater executable to run.
-  String get updaterPath => host.updaterBundle == null ? updaterInstallPath : p.join(updaterInstallPath, 'Contents', 'MacOS', host.updaterExe);
+  /// Where updaters up to 0.1.10 installed themselves on macOS; removed by
+  /// self-update.
+  String get legacyUpdaterBundlePath => path('morpheus_updater.app');
 
   bool get hasApp => FileSystemEntity.typeSync(appPath) != FileSystemEntityType.notFound;
 

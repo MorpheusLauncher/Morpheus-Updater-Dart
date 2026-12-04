@@ -44,6 +44,12 @@ void main() {
       }
     });
 
+    test('the macOS DMG holds one thin updater per architecture', () {
+      // Must match the names the macos-app job of build.yml and native/macos_launcher use.
+      expect(macosUpdaterSlice(HostArch.arm64), 'morpheus_updater-arm64');
+      expect(macosUpdaterSlice(HostArch.x64), 'morpheus_updater-x64');
+    });
+
     test('is null where the website publishes no binary', () {
       for (final host in const [Host(HostOs.windows, HostArch.arm64), Host(HostOs.linux, HostArch.arm64), Host(HostOs.linux, HostArch.riscv64)]) {
         expect(updaterBinary(host, ReleaseChannel.stable), isNull, reason: '$host');

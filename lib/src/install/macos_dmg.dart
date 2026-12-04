@@ -9,18 +9,28 @@ Future<void> installFromDmg(Installation installation, String dmgPath) => copyAp
 
 /// Mounts [dmgPath] and copies the `.app` bundle named [appName] (the first
 /// one found when null) to [destination], replacing whatever is there.
-Future<void> copyAppFromDmg(String dmgPath, String destination, {String? appName}) async {
+Future<void> copyAppFromDmg(String dmgPath, String destination, {String? appName}) => _withApp(dmgPath, appName, (app) async {
+  final target = Directory(destination);
+  if (await target.exists()) await target.delete(recursive: true);
+
+  final ditto = await Process.run('ditto', [app, target.path]);
+  if (ditto.exitCode != 0) throw UpdaterException('ditto failed: ${ditto.stderr}');
+
+  await Process.run('xattr', ['-rd', 'com.apple.quarantine', target.path]);
+});
+
+/// Mounts [dmgPath] and copies [relativePath], inside the first `.app` bundle
+/// found, to the file [destination].
+Future<void> copyFileFromDmg(String dmgPath, String relativePath, String destination) => _withApp(dmgPath, null, (app) async {
+  final source = File(p.join(app, relativePath));
+  if (!await source.exists()) throw UpdaterException('$relativePath not found in DMG.');
+  await source.copy(destination);
+});
+
+Future<void> _withApp(String dmgPath, String? appName, Future<void> Function(String app) action) async {
   final mountPoint = await _attach(dmgPath);
   try {
-    final source = appName == null ? await _findApp(mountPoint) : p.join(mountPoint, appName);
-
-    final target = Directory(destination);
-    if (await target.exists()) await target.delete(recursive: true);
-
-    final ditto = await Process.run('ditto', [source, target.path]);
-    if (ditto.exitCode != 0) throw UpdaterException('ditto failed: ${ditto.stderr}');
-
-    await Process.run('xattr', ['-rd', 'com.apple.quarantine', target.path]);
+    await action(appName == null ? await _findApp(mountPoint) : p.join(mountPoint, appName));
   } finally {
     await Process.run('hdiutil', ['detach', mountPoint, '-force']);
   }

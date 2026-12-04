@@ -6,6 +6,7 @@ import '../config/build_config.dart';
 import '../config/endpoints.dart';
 import '../config/packages.dart';
 import '../errors.dart';
+import '../host/host.dart';
 import '../host/process.dart';
 import '../net/http.dart';
 import 'installation.dart';
@@ -21,8 +22,9 @@ final class SelfUpdater {
 
   final Installation installation;
 
-  /// Where the latest updater binary is downloaded from; null when none is
-  /// published for this host, so the running binary is only relocated.
+  /// Where the latest updater is downloaded from; null when none is published
+  /// for this host, so the running binary is only relocated. On macOS a DMG
+  /// whose `.app` holds the binary (see [macosUpdaterSlice]).
   final Uri? source;
 
   static Uri? _defaultSource(Installation installation, ReleaseChannel channel) {
@@ -30,25 +32,21 @@ final class SelfUpdater {
     return binary == null ? null : Endpoints.updaterFile(channel, binary);
   }
 
-  /// The executable that is run; on macOS it lives inside [_target].
   String get _installedExe => installation.updaterPath;
 
-  /// What gets replaced: the `.app` bundle on macOS, the executable elsewhere.
-  String get _target => installation.updaterInstallPath;
-
-  bool get _isBundle => installation.host.updaterBundle != null;
+  bool get _isMacos => installation.host.os == HostOs.macos;
 
   File get _etagFile => File(installation.path('updater.etag'));
 
-  String get _oldPath => '$_target.old';
+  String get _oldPath => '$_installedExe.old';
 
-  String get _stagedPath => '$_target.new';
+  String get _stagedPath => '$_installedExe.new';
 
   String get _dmgPath => installation.path('updater.dmg');
 
   Future<SelfUpdateResult> run(List<String> args) async {
     if (!BuildConfig.isCompiled || args.contains(skipFlag)) {
-      await _deleteOld();
+      await _cleanUp();
       return SelfUpdateResult.continueHere;
     }
 
@@ -57,12 +55,15 @@ final class SelfUpdater {
   }
 
   Future<SelfUpdateResult> _updateInstalledCopy() async {
-    await _deleteOld();
+    await _cleanUp();
     if (!await _downloadLatest()) return SelfUpdateResult.continueHere;
     await _relaunch();
     return SelfUpdateResult.updated;
   }
 
+  /// Not [_cleanUp]: the running binary may be inside the legacy bundle (an old
+  /// installed updater that self-updated from a new DMG). The relaunched copy
+  /// removes it.
   Future<SelfUpdateResult> _installFrom(String currentExe) async {
     await installation.create();
     final downloaded = await _downloadLatest();
@@ -73,23 +74,10 @@ final class SelfUpdater {
 
   Future<void> _installCopyOf(String exe) async {
     await _delete(_stagedPath);
-    final bundle = _isBundle ? enclosingAppBundle(exe) : null;
-    if (bundle != null) {
-      final ditto = await Process.run('ditto', [bundle, _stagedPath]);
-      if (ditto.exitCode != 0) throw UpdaterException('ditto failed: ${ditto.stderr}');
-    } else if (_isBundle) {
-      // A bare binary on macOS (not started from the .app): wrap it.
-      final staged = _stagedExe;
-      await File(staged).parent.create(recursive: true);
-      await File(exe).copy(staged);
-    } else {
-      await File(exe).copy(_stagedPath);
-    }
+    await File(exe).copy(_stagedPath);
     await _swapIn();
     await _writeEtag(null);
   }
-
-  String get _stagedExe => _isBundle ? p.join(_stagedPath, 'Contents', 'MacOS', installation.host.updaterExe) : _stagedPath;
 
   Future<bool> _downloadLatest() async {
     final source = this.source;
@@ -99,10 +87,10 @@ final class SelfUpdater {
 
     try {
       await _delete(_stagedPath);
-      final result = await downloadFile(client, source, _isBundle ? _dmgPath : _stagedPath, ifNoneMatch: etag);
+      final result = await downloadFile(client, source, _isMacos ? _dmgPath : _stagedPath, ifNoneMatch: etag);
       if (result.notModified) return false;
-      if (_isBundle) await copyAppFromDmg(_dmgPath, _stagedPath);
-      if (!await File(_stagedExe).exists()) throw const UpdaterException('Downloaded updater has no executable.');
+      if (_isMacos) await copyFileFromDmg(_dmgPath, p.join('Contents', 'MacOS', macosUpdaterSlice(installation.host.arch)), _stagedPath);
+      if (!await File(_stagedPath).exists()) throw const UpdaterException('Downloaded updater has no executable.');
       await _swapIn();
       await _writeEtag(result.etag);
       return true;
@@ -111,18 +99,18 @@ final class SelfUpdater {
       return false;
     } finally {
       client.close(force: true);
-      if (_isBundle) await _delete(_dmgPath);
+      if (_isMacos) await _delete(_dmgPath);
     }
   }
 
   Future<void> _swapIn() async {
-    if (FileSystemEntity.typeSync(_target) != FileSystemEntityType.notFound) {
-      await _deleteOld();
-      await _rename(_target, _oldPath);
+    if (await File(_installedExe).exists()) {
+      await _delete(_oldPath);
+      await File(_installedExe).rename(_oldPath);
     }
-    await _rename(_stagedPath, _target);
+    await File(_stagedPath).rename(_installedExe);
     await chmod('755', _installedExe);
-    if (_isBundle) await Process.run('xattr', ['-rd', 'com.apple.quarantine', _target]);
+    if (_isMacos) await Process.run('xattr', ['-d', 'com.apple.quarantine', _installedExe]);
   }
 
   Future<void> _relaunch() async {
@@ -141,13 +129,11 @@ final class SelfUpdater {
     return p.equals(resolve(a), resolve(b));
   }
 
-  Future<void> _deleteOld() => _delete(_oldPath);
-
-  static Future<void> _rename(String from, String to) async {
-    if (await FileSystemEntity.isDirectory(from)) {
-      await Directory(from).rename(to);
-    } else {
-      await File(from).rename(to);
+  Future<void> _cleanUp() async {
+    await _delete(_oldPath);
+    if (_isMacos) {
+      await _delete(installation.legacyUpdaterBundlePath);
+      await _delete('${installation.legacyUpdaterBundlePath}.old');
     }
   }
 
@@ -180,12 +166,4 @@ final class SelfUpdater {
       await _etagFile.writeAsString(etag);
     }
   }
-}
-
-/// The `.app` bundle that contains [exe] (`X.app/Contents/MacOS/exe`), or null.
-String? enclosingAppBundle(String exe) {
-  final macos = p.dirname(exe);
-  final contents = p.dirname(macos);
-  final bundle = p.dirname(contents);
-  return p.basename(macos) == 'MacOS' && p.basename(contents) == 'Contents' && bundle.endsWith('.app') ? bundle : null;
 }

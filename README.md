@@ -164,7 +164,7 @@ This allows Morpheus Launcher to appear in compatible desktop application menus.
 
 Morpheus Launcher is installed as a regular `.app` bundle and started through `open`.
 
-The updater itself is distributed as `Morpheus-<Channel>.dmg`, holding a universal (Intel + Apple Silicon) `Morpheus <Channel>.app` whose executable is `Contents/MacOS/morpheus_updater`. When started from the DMG, or from wherever the user copied it, it installs itself as `morpheus_updater.app` in the installation directory; self-updates download the DMG again and replace that bundle.
+The updater itself is distributed as `Morpheus-<Channel>.dmg`, holding one `Morpheus <Channel>.app` for Intel and Apple Silicon. Dart executables cannot be merged with `lipo` (the runtime locates its snapshot by file offset, which moves inside a fat binary), so `Contents/MacOS` holds both thin updaters, `morpheus_updater-x64` and `morpheus_updater-arm64`, plus a small universal launcher, `morpheus_updater` (`native/macos_launcher`), that runs the one matching the CPU. When started from the DMG, or from wherever the user copied it, the updater installs itself as a bare `morpheus_updater` binary in the installation directory, like on Linux; self-updates download the DMG again and copy out the binary for the host architecture. The `morpheus_updater.app` bundle older versions installed there is removed.
 
 ## 🐧 Linux dependency handling
 
