@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Morpheus Updater (local server)" type="DartCommandLineRunConfigurationType" factoryName="Dart Command Line Application">
+    <option name="VMOptions" value="-DMORPHEUS_SERVER=http://localhost:3000" />
+    <option name="envs">
+      <entry key="MORPHEUS_UI_LIBRARY" value="build/native/out" />
+    </option>
+    <option name="filePath" value="$PROJECT_DIR$/bin/morpheus_updater.dart" />
+    <option name="workingDirectory" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Build UI library" run_configuration_type="DartCommandLineRunConfigurationType" />
+    </method>
+  </configuration>
+</component>
