@@ -211,6 +211,20 @@ jobs:
           PLIST
           plutil -lint "$app/Contents/Info.plist"
 
+          # Hardened Runtime refuses MAP_JIT (writable+executable memory) without
+          # allow-jit. The hardened arm64 updater dies on launch without it, while
+          # the same binary unsigned or ad-hoc signed (not hardened) runs fine.
+          cat > entitlements.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.cs.allow-jit</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint entitlements.plist
+
           # Signed inside out: the thin updaters on their own (self-update copies
           # one out of the bundle, and it must stay signed), then the bundle,
           # which signs the launcher and seals the rest.
@@ -232,7 +246,7 @@ jobs:
             sign() { codesign --force --sign - "$@"; }
           fi
 
-          sign "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
+          sign --entitlements entitlements.plist "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
           sign "$app"
           codesign --verify --strict --verbose=2 "$app"
           codesign --verify --strict --verbose "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
