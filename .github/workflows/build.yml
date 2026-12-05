@@ -150,7 +150,9 @@ jobs:
   # morpheus_updater, so that name stays.
   macos-app:
     needs: build
-    runs-on: macos-15
+    # macOS 26, not 15: Xcode 26's actool crashes on macOS 15 compiling the
+    # Icon Composer icon. The minimum macOS is set by the binaries, not the runner.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
