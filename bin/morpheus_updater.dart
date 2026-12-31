@@ -15,6 +15,7 @@ Future<void> main(List<String> args) async {
   final window = await launchGui(title: _windowTitle(), installation: installation);
   log.attach(window?.append ?? stdout.writeln);
   if (window != null) unawaited(window.closed.then((_) => exit(0)));
+  await _ensureShortcut(installation, log);
 
   // 3. Update and launch Morpheus. On failure, or when there is no app to
   //    launch on this platform (riscv64), keep the window open so the user
@@ -39,12 +40,17 @@ Future<bool> _relocateIfNeeded(Installation installation, UpdaterLog log, List<S
     return false;
   }
 
-  if (result == SelfUpdateResult.installed) {
-    try {
-      await createShortcut(installation);
-    } catch (e) {
-      log('Shortcut creation error: $e');
-    }
-  }
   return result != SelfUpdateResult.continueHere;
+}
+
+/// Creates the desktop shortcut the first time the installed updater runs.
+/// Done here, not in the copy that installs it, so a failure shows in the
+/// window.
+Future<void> _ensureShortcut(Installation installation, UpdaterLog log) async {
+  if (!BuildConfig.isCompiled) return;
+  try {
+    await createShortcut(installation);
+  } catch (e) {
+    log('Shortcut creation error: $e');
+  }
 }

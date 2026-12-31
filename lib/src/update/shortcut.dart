@@ -7,18 +7,29 @@ import '../generated/assets.g.dart';
 import '../platforms/linux/desktop_entry.dart';
 import '../platforms/windows/shortcut.dart';
 
+/// Written once the shortcut has been created, so one the user deleted is not
+/// brought back on the next start.
+const shortcutMarker = 'shortcut.created';
+
 /// Desktop shortcut to the installed updater: a `.lnk` on Windows, a
-/// `.desktop` entry on Linux, nothing on macOS (the user keeps the DMG app).
+/// `.desktop` entry (applications menu and desktop) on Linux, nothing on macOS
+/// (the user keeps the DMG app).
+///
+/// Created once per installation: does nothing when the updater is not
+/// installed yet or when [shortcutMarker] exists.
 Future<void> createShortcut(Installation installation) async {
-  final iconPath = await _writeIcon(installation);
+  final marker = File(installation.path(shortcutMarker));
+  if (await marker.exists() || !await File(installation.updaterPath).exists()) return;
+
   switch (installation.host.os) {
     case HostOs.windows:
-      await createWindowsShortcut(installation, iconPath);
+      await createWindowsShortcut(installation, await _writeIcon(installation));
     case HostOs.linux:
-      await createDesktopEntry(installation, iconPath);
+      await createDesktopEntry(installation, await _writeIcon(installation));
     case HostOs.macos:
       break;
   }
+  await marker.writeAsString('');
 }
 
 Future<String> _writeIcon(Installation installation) async {

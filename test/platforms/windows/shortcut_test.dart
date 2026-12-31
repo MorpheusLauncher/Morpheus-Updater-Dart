@@ -10,6 +10,7 @@ void main() {
     expect(script, contains("\$s.TargetPath='${installation.updaterPath.replaceAll("'", "''")}'"));
     expect(script, contains(r"$s.WorkingDirectory='C:\Users\O''Brien\AppData\Roaming\.morpheus'"));
     expect(script, contains(r"$s.IconLocation='C:\Users\O''Brien\icon.ico'"));
+    expect(script, startsWith(r"$ErrorActionPreference='Stop';"));
     expect(script, endsWith(r'$s.Save()'));
   });
 }

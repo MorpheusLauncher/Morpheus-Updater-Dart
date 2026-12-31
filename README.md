@@ -172,6 +172,12 @@ A `.desktop` application entry is created under:
 
 This allows Morpheus Launcher to appear in compatible desktop application menus.
 
+A copy is placed in the user's desktop folder (`xdg-user-dir DESKTOP`, else `~/Desktop`) when it exists, marked executable and, on GNOME, trusted.
+
+### Created once
+
+The shortcut is created the first time the installed updater starts; a `shortcut.created` file in the installation directory records it, so a shortcut the user deletes is not brought back. Delete that file to have it created again.
+
 ### macOS
 
 Morpheus Launcher is installed as a regular `.app` bundle and started through `open`.
