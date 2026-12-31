@@ -398,3 +398,4 @@ If an update fails unexpectedly, keep a copy of important local data and report 
 **Install. Update. Launch.**
 
 </div>
+](https://github.com/MorpheusLauncher/Morpheus-Updater-Dart)
