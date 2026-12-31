@@ -87,16 +87,15 @@ This prevents a temporary network or server problem from making an existing Morp
 
 The updater downloads the platform-specific Morpheus package together with the launcher components (`Launcher.jar` and `authlib-injector.jar`).
 
-| Platform                 | Package                    |
-| ------------------------ | -------------------------- |
-| Windows x64              | `morpheus_win_x64.zip`     |
-| Windows ARM64            | `morpheus_win_aarch64.zip` |
-| Windows 7 / 8.x          | `morpheus_win_legacy.zip`  |
-| Linux x64                | `morpheus_tux_x64.zip`     |
-| Linux ARM64              | `morpheus_tux_aarch64.zip` |
-| macOS Intel              | `morpheus_mac_x64.dmg`     |
-| macOS Apple Silicon      | `morpheus_mac_aarch64.dmg` |
-| Linux RISC-V             | launcher components only   |
+| Platform                        | Package                      |
+| ------------------------------- | ---------------------------- |
+| Windows x64                     | `morpheus_win_x64.zip`       |
+| Windows ARM64                   | `morpheus_win_aarch64.zip`   |
+| Windows 7 / 8.x                 | `morpheus_win_legacy.zip`    |
+| Linux x64                       | `morpheus_tux_x64.zip`       |
+| Linux ARM64                     | `morpheus_tux_aarch64.zip`   |
+| macOS (Intel and Apple Silicon) | `morpheus_osx_universal.dmg` |
+| Linux RISC-V                    | launcher components only     |
 
 ZIP archives are extracted directly into the Morpheus installation directory. On macOS the DMG is mounted, the application bundle is copied with `ditto` and the quarantine attribute is removed.
 
@@ -398,4 +397,3 @@ If an update fails unexpectedly, keep a copy of important local data and report 
 **Install. Update. Launch.**
 
 </div>
-](https://github.com/MorpheusLauncher/Morpheus-Updater-Dart)
