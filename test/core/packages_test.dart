@@ -37,6 +37,10 @@ void main() {
       expect(updaterPlatform(const Host(HostOs.linux, HostArch.riscv64)), 'linux-riscv64');
     });
 
+    test('legacy Windows has its own updater, built with an older Dart SDK', () {
+      expect(updaterPlatform(const Host(HostOs.windows, HostArch.x64, isLegacyWindows: true)), 'windows-legacy');
+    });
+
     test('macOS uses one universal DMG for both architectures', () {
       for (final arch in [HostArch.x64, HostArch.arm64]) {
         expect(updaterPlatform(Host(HostOs.macos, arch)), 'macos');

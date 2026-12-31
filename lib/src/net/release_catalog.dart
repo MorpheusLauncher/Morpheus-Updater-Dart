@@ -50,7 +50,9 @@ Map<String, RemoteFile> _files(Object? json) {
   if (json is! Map) return const {};
   return {
     for (final MapEntry(:key, :value) in json.entries)
-      if (key is String && value is Map) key: ?_file(value),
+      // Not `key: ?_file(value)`: the Windows 7 build compiles with Dart 3.3.
+      if (key is String && value is Map)
+        if (_file(value) case final file?) key: file,
   };
 }
 

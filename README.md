@@ -119,7 +119,7 @@ The files of each channel and their SHA-256 are read from `/api/hashes`:
 ```json
 {
   "stable": {
-    "updater":  { "windows-x64": { "url": "…", "sha256": "…" }, "linux-arm64": { … }, "macos": { … } },
+    "updater":  { "windows-x64": { "url": "…", "sha256": "…" }, "windows-legacy": { … }, "linux-arm64": { … }, "macos": { … } },
     "launcher": { "Launcher.jar": { "url": "…", "sha256": "…" }, "morpheus_win_x64.zip": { … } }
   },
   "beta": { … }
@@ -271,7 +271,7 @@ Users should review privilege prompts before accepting them.
 
 ### Requirements
 
-* **Dart SDK 3.14** or newer;
+* **Dart SDK 3.14** or newer (the Windows 7 / 8.x updater is the exception, see below);
 * **CMake 3.24** or newer;
 * a **C++20 compiler**:
 
@@ -308,6 +308,12 @@ dart run tool/windows_gui_subsystem.dart morpheus_updater.exe
 > `--embed` writes the whole native library into `lib/src/generated/ui_library.g.dart`.
 >
 > Do not commit it: run `dart run tool/embed_assets.dart` to restore the stub before committing. The test suite fails if the stub is missing.
+
+### Windows 7 / 8.x
+
+Dart 3.3 is the last SDK whose programs run on Windows 7 and 8.x, so CI builds one more updater, `morpheus_updater_win_legacy.exe`, from the same sources with Dart 3.3.4 (`LEGACY_DART_SDK` in `.github/workflows/build.yml`); the server publishes it under the `windows-legacy` key of `/api/hashes`, which is the one an updater running on those systems asks for. Every other updater is built with the current stable SDK.
+
+That job rewrites `pubspec.yaml` to accept the old SDK and lets pub pick older packages. The sources are then compiled as Dart 3.3, so they must not use newer syntax (null-aware elements, wildcard variables, dot shorthands, digit separators): the job fails if they do.
 
 ### Tools
 

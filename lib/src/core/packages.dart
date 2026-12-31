@@ -24,10 +24,13 @@ final class GuiPackage {
 }
 
 /// Key of the updater for [host] in the `updater` files of `/api/hashes`:
-/// `windows-<arch>`, `linux-<arch>`, or `macos` for the one universal DMG
-/// (a `.app` inside a DMG, see [macosUpdaterSlice]).
+/// `windows-<arch>`, `linux-<arch>`, `windows-legacy` for Windows 7 / 8.x (built
+/// with the last Dart SDK that runs there: the others would not start), or
+/// `macos` for the one universal DMG (a `.app` inside a DMG, see
+/// [macosUpdaterSlice]).
 String? updaterPlatform(Host host) => switch ((host.os, host.arch)) {
   (HostOs.macos, _) => 'macos',
+  (HostOs.windows, _) when host.isLegacyWindows => 'windows-legacy',
   (HostOs.windows, HostArch.riscv64) => null,
   (HostOs.windows, final arch) || (HostOs.linux, final arch) => '${host.os.name}-${arch.name}',
 };

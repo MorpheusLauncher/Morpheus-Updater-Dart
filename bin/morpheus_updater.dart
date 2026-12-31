@@ -13,7 +13,7 @@ Future<void> main(List<String> args) async {
 
   // 2. Start the GUI (falls back to stdout when it is not available).
   final window = await launchGui(title: _windowTitle(), installation: installation);
-  log.attach(window?.append ?? stdout.writeln);
+  log.attach(window?.append ?? (line) => stdout.writeln(line));
   if (window != null) unawaited(window.closed.then((_) => exit(0)));
   await _ensureShortcut(installation, log);
 
