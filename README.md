@@ -94,15 +94,12 @@ The updater downloads the platform-specific Morpheus package together with the l
 | Windows 7 / 8.x                 | `morpheus_win_legacy.zip`    |
 | Linux x64                       | `morpheus_tux_x64.zip`       |
 | Linux ARM64                     | `morpheus_tux_aarch64.zip`   |
+| Linux RISC-V                    | `morpheus_tux_riscv64.zip`   |
 | macOS (Intel and Apple Silicon) | `morpheus_osx_universal.dmg` |
-| Linux RISC-V                    | launcher components only     |
 
 ZIP archives are extracted directly into the Morpheus installation directory. On macOS the DMG is mounted, the application bundle is copied with `ditto` and the quarantine attribute is removed.
 
 Files are initially written using a temporary `.part` extension and renamed after the download has completed, only if their SHA-256 matches the one published in `/api/hashes`. A file that does not match, or that the server does not list, is deleted and the update fails: the installed version, if any, is launched instead.
-
-> [!NOTE]
-> RISC-V has no graphical frontend build: the updater installs the launcher components and runs without a window, logging to the console.
 
 ## 🧪 Release channels
 

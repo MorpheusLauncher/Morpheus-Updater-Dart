@@ -19,7 +19,8 @@ final class GuiPackage {
     (HostOs.macos, _) => const GuiPackage.dmg('morpheus_osx_universal.dmg'),
     (HostOs.linux, HostArch.x64) => const GuiPackage.zip('morpheus_tux_x64.zip'),
     (HostOs.linux, HostArch.arm64) => const GuiPackage.zip('morpheus_tux_aarch64.zip'),
-    (_, HostArch.riscv64) => null,
+    (HostOs.linux, HostArch.riscv64) => const GuiPackage.zip('morpheus_tux_riscv64.zip'),
+    (HostOs.windows, HostArch.riscv64) => null,
   };
 }
 

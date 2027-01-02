@@ -18,7 +18,7 @@ Future<void> main(List<String> args) async {
   await _ensureShortcut(installation, log);
 
   // 3. Update and launch Morpheus. On failure, or when there is no app to
-  //    launch on this platform (riscv64), keep the window open so the user
+  //    launch on this platform, keep the window open so the user
   //    can read the log.
   final updater = Updater(installation, log);
   final success = await updater.run();

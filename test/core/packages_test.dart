@@ -9,6 +9,7 @@ void main() {
       expect(GuiPackage.forHost(const Host(HostOs.windows, HostArch.arm64))?.file, 'morpheus_win_aarch64.zip');
       expect(GuiPackage.forHost(const Host(HostOs.linux, HostArch.x64))?.file, 'morpheus_tux_x64.zip');
       expect(GuiPackage.forHost(const Host(HostOs.linux, HostArch.arm64))?.file, 'morpheus_tux_aarch64.zip');
+      expect(GuiPackage.forHost(const Host(HostOs.linux, HostArch.riscv64))?.file, 'morpheus_tux_riscv64.zip');
     });
 
     test('legacy Windows wins over architecture', () {
@@ -23,8 +24,8 @@ void main() {
       }
     });
 
-    test('riscv64 has no GUI build', () {
-      expect(GuiPackage.forHost(const Host(HostOs.linux, HostArch.riscv64)), isNull);
+    test('Windows on riscv64 has no GUI build', () {
+      expect(GuiPackage.forHost(const Host(HostOs.windows, HostArch.riscv64)), isNull);
     });
   });
 
