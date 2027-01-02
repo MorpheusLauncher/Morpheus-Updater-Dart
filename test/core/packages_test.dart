@@ -48,7 +48,7 @@ void main() {
     });
 
     test('the macOS DMG holds one thin updater per architecture', () {
-      // Must match the names the macos-app job of build.yml and native/macos_launcher use.
+      // Must match the names scripts/macos/package_app.sh and native/macos_launcher use.
       expect(macosUpdaterSlice(HostArch.arm64), 'morpheus_updater-arm64');
       expect(macosUpdaterSlice(HostArch.x64), 'morpheus_updater-x64');
     });

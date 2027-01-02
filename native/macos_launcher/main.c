@@ -4,8 +4,8 @@
 // its AOT snapshot by file offset, which moves inside a fat file, so a lipo'd
 // updater starts as a bare Dart VM instead. The bundle therefore carries one
 // thin updater per architecture next to this launcher, which runs the one that
-// matches the slice the system picked. Built by the macos-app job of
-// .github/workflows/build.yml; the names must match packages.dart.
+// matches the slice the system picked. Built by scripts/macos/package_app.sh;
+// the names must match packages.dart.
 #include <limits.h>
 #include <mach-o/dyld.h>
 #include <stdio.h>

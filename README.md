@@ -185,6 +185,15 @@ The updater itself is distributed as `Morpheus-<Channel>.dmg`, holding one `Morp
 
 CI signs the binaries, the bundle and the DMG with a Developer ID certificate and notarizes the DMG when the repository has the `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `APPSTORE_API_KEY_P8`, `APPSTORE_API_KEY_ID` and `APPSTORE_API_ISSUER_ID` secrets; without them (for example in pull requests from forks) it falls back to an ad-hoc signature, and Gatekeeper asks users to confirm on first launch.
 
+CI builds it with the scripts in `scripts/macos/`, which also run locally on a Mac with Xcode 26. `dart compile exe` cannot cross-compile to macOS, so each slice is built by a Dart SDK of its architecture: on a Mac of that architecture, or on Apple Silicon with an x64 Dart SDK under Rosetta (`DART=<x64 sdk>/bin/dart`):
+
+```bash
+scripts/macos/build_slice.sh [--beta]    # dist/morpheus_updater_osx_<arch>, once per architecture
+scripts/macos/package_app.sh [--beta]    # build/macos/Morpheus-<Channel>.dmg
+```
+
+Locally `package_app.sh` signs with the first Developer ID Application identity of the keychain and notarizes with the notarytool keychain profile `morpheus-notary`, stored once with `xcrun notarytool store-credentials morpheus-notary`; `--no-notarize` and `--adhoc` skip those steps (`--help` for the rest).
+
 ## 🐧 Linux dependency handling
 
 On Linux, Morpheus Updater performs basic checks for native libraries required by the launcher.
@@ -356,6 +365,7 @@ lib/src/platforms/linux/    distro detection, dependencies, libjsoncpp symlinks,
 lib/src/platforms/macos/    DMG mounting, UI helper process
 native/                     ImGui window: layout and theme in src/ui.cpp
 tool/                       build, embedding and packaging tools
+scripts/macos/              macOS updater slices and the signed, notarized DMG
 test/                       test suite
 ```
 

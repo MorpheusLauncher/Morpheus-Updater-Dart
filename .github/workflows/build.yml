@@ -16,10 +16,6 @@ env:
   # needs glibc 2.38, so Ubuntu 24.04 (glibc 2.39) is the minimum anyway: the
   # Linux UI jobs are pinned to ubuntu-24.04 runners instead of ubuntu-latest.
   LINUX_MAX_GLIBC: '2.39'
-  # Oldest macOS the updater supports. Set by the Dart runtime (Dart 3.14 builds
-  # it with mac_sdk_min 14.0), not by us: the launcher GUI alone needs 13.5. The UI
-  # helper's deployment target is set in native/CMakeLists.txt: keep in step.
-  MACOS_MIN_VERSION: '14.0'
   # Last Dart SDK that runs on Windows 7 / 8.x (support ended after Dart 3.3),
   # used only for the legacy Windows updater: every other build uses stable.
   LEGACY_DART_SDK: '3.3.4'
@@ -96,8 +92,9 @@ jobs:
 
       # Builds native/ and embeds it into lib/src/generated/ui_library.g.dart.
       # Without a UI the committed stub is used and the updater logs to stdout.
+      # macOS: build_slice.sh below.
       - name: Build and embed UI library
-        if: matrix.ui && !matrix.ui_platform
+        if: matrix.ui && !matrix.ui_platform && matrix.os != 'macos'
         shell: bash
         run: dart run tool/build_ui.dart --embed -- ${{ matrix.cmake_args }}
 
@@ -139,26 +136,17 @@ jobs:
       # --target-os/--target-arch are not known to the legacy SDK, which builds
       # for its own host anyway.
       - name: Compile
+        if: matrix.os != 'macos'
         shell: bash
         run: |
           mkdir -p dist
           dart compile exe -DMORPHEUS_BETA=$MORPHEUS_BETA bin/morpheus_updater.dart ${{ !matrix.legacy && format('--target-os={0} --target-arch={1}', matrix.os, matrix.arch) || '' }} -o dist/${{ matrix.asset }}
 
-      # Like the glibc check: a binary built for a newer macOS than
-      # MACOS_MIN_VERSION would not start on supported systems.
-      - name: Check minimum macOS version
+      # UI helper, updater and minimum macOS check, the same script as local
+      # builds: the runner's Dart SDK picks the architecture.
+      - name: Build macOS updater
         if: matrix.os == 'macos'
-        run: |
-          failed=0
-          for bin in dist/${{ matrix.asset }} build/native/out/morpheus_ui; do
-            minos=$(vtool -show-build "$bin" | awk '$1 == "minos" || $1 == "version" { print $2; exit }')
-            echo "$bin requires macOS $minos"
-            if [ -z "$minos" ] || [ "$(printf '%s\n' "$minos" "$MACOS_MIN_VERSION" | sort -V | tail -1)" != "$MACOS_MIN_VERSION" ]; then
-              echo "::error::$bin requires macOS ${minos:-?} (> $MACOS_MIN_VERSION)"
-              failed=1
-            fi
-          done
-          exit $failed
+        run: scripts/macos/build_slice.sh
 
       - name: Hide console window
         if: matrix.os == 'windows'
@@ -170,13 +158,8 @@ jobs:
           path: dist/*
 
   # The website serves macOS as Morpheus-<Channel>.dmg holding one Morpheus
-  # <Channel>.app for Intel and Apple Silicon. The Dart binaries cannot be merged
-  # with lipo (the runtime finds its snapshot by file offset, which moves in a fat
-  # file), so Contents/MacOS holds both thin updaters as morpheus_updater-x64 and
-  # morpheus_updater-arm64 (self-update copies the matching one out, see
-  # macosUpdaterSlice) and a small universal launcher, morpheus_updater, that
-  # runs the right one. Updaters up to 0.1.10 install the whole bundle and run
-  # morpheus_updater, so that name stays.
+  # <Channel>.app for Intel and Apple Silicon, with both thin updaters: see
+  # scripts/macos/package_app.sh, which also runs locally.
   macos-app:
     needs: build
     # macOS 26, not 15: Xcode 26's actool crashes on macOS 15 compiling the
@@ -201,120 +184,12 @@ jobs:
           APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
           APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
           APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
-        run: |
-          if [ "$MORPHEUS_BETA" = true ]; then label=Beta; else label=Stable; fi
-          app="dmg/Morpheus $label.app"
-          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-
-          macos="$app/Contents/MacOS"
-          cp dist/morpheus_updater_osx_x64 "$macos/morpheus_updater-x64"
-          cp dist/morpheus_updater_osx_aarch64 "$macos/morpheus_updater-arm64"
-          clang -O2 -Wall -Wextra -Werror -arch x86_64 -arch arm64 -mmacosx-version-min=$MACOS_MIN_VERSION \
-            native/macos_launcher/main.c -o "$macos/morpheus_updater"
-          chmod +x "$macos"/morpheus_updater*
-          lipo -info "$macos"/morpheus_updater*
-
-          # assets/morpheus.icon is an Icon Composer file: only Xcode 26's actool
-          # compiles it, into Assets.car (Liquid Glass icon, macOS 26+) plus
-          # morpheus.icns for older systems.
-          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          if [ -z "$xcode" ]; then echo "::error::Xcode 26 not found on the runner"; exit 1; fi
-          echo "Compiling the icon with $xcode"
-          DEVELOPER_DIR="$xcode/Contents/Developer" xcrun actool assets/morpheus.icon \
-            --compile "$app/Contents/Resources" --app-icon morpheus --output-partial-info-plist icon.plist \
-            --platform macosx --target-device mac --minimum-deployment-target $MACOS_MIN_VERSION
-          ls "$app/Contents/Resources/Assets.car" "$app/Contents/Resources/morpheus.icns"
-
-          cat > "$app/Contents/Info.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleExecutable</key><string>morpheus_updater</string>
-            <key>CFBundleIdentifier</key><string>it.morpheuslauncher.updater</string>
-            <key>CFBundleName</key><string>Morpheus $label</string>
-            <key>CFBundleDisplayName</key><string>Morpheus $label</string>
-            <key>CFBundleIconFile</key><string>morpheus</string>
-            <key>CFBundleIconName</key><string>morpheus</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>${GITHUB_REF_NAME#v}</string>
-            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-            <key>LSMinimumSystemVersion</key><string>$MACOS_MIN_VERSION</string>
-          </dict>
-          </plist>
-          PLIST
-          plutil -lint "$app/Contents/Info.plist"
-
-          # Under the Hardened Runtime the arm64 updater is killed at startup with
-          # "Code Signature Invalid / Invalid Page": the Dart runtime executes code
-          # from memory not covered by the signature. allow-unsigned-executable-memory
-          # is the narrowest entitlement that lets it start (allow-jit does not).
-          cat > entitlements.plist <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
-          </dict>
-          </plist>
-          PLIST
-          plutil -lint entitlements.plist
-
-          # Signed inside out: the thin updaters on their own (self-update copies
-          # one out of the bundle, and it must stay signed), then the bundle,
-          # which signs the launcher and seals the rest.
-          if [ -n "$MACOS_CERTIFICATE_P12" ]; then
-            security create-keychain -p ci signing.keychain
-            security set-keychain-settings -lut 3600 signing.keychain
-            security unlock-keychain -p ci signing.keychain
-            security list-keychains -d user -s signing.keychain $(security list-keychains -d user | tr -d '"')
-            echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-            security import "$RUNNER_TEMP/cert.p12" -k signing.keychain -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-            security set-key-partition-list -S apple-tool:,apple: -s -k ci signing.keychain >/dev/null
-            rm "$RUNNER_TEMP/cert.p12"
-            # Hardened runtime and a secure timestamp: both required by notarization.
-            sign() { codesign --force --options runtime --timestamp --keychain signing.keychain --sign "$MACOS_SIGNING_IDENTITY" "$@"; }
-          else
-            # No certificate (e.g. pull requests from forks): ad-hoc, since Apple
-            # Silicon refuses to run unsigned code. Users then need "Open Anyway".
-            echo "::warning::MACOS_CERTIFICATE_P12 not set: the DMG is ad-hoc signed and not notarized"
-            sign() { codesign --force --sign - "$@"; }
-          fi
-
-          sign --entitlements entitlements.plist "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
-          sign "$app"
-          codesign --verify --strict --verbose=2 "$app"
-          codesign --verify --strict --verbose "$macos/morpheus_updater-x64" "$macos/morpheus_updater-arm64"
-
-          mkdir -p out
-          dmg="out/Morpheus-$label.dmg"
-          hdiutil create -volname "Morpheus $label" -srcfolder dmg -ov -format UDZO "$dmg"
-
-          if [ -n "$MACOS_CERTIFICATE_P12" ]; then
-            sign "$dmg"
-            echo "$APPSTORE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
-            # --wait returns 0 even when Apple rejects the upload: check the status.
-            xcrun notarytool submit "$dmg" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID" \
-              --wait --timeout 30m --output-format json | tee notary.json
-            id=$(plutil -extract id raw notary.json)
-            status=$(plutil -extract status raw notary.json)
-            if [ "$status" != Accepted ]; then
-              xcrun notarytool log "$id" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$APPSTORE_API_KEY_ID" --issuer "$APPSTORE_API_ISSUER_ID"
-              echo "::error::Notarization $status"
-              exit 1
-            fi
-            rm "$RUNNER_TEMP/AuthKey.p8"
-            # Attach the ticket to the DMG, so Gatekeeper accepts it offline too.
-            xcrun stapler staple "$dmg"
-            xcrun stapler validate "$dmg"
-            spctl --assess --type open --context context:primary-signature --verbose "$dmg"
-          fi
+        run: scripts/macos/package_app.sh
 
       - uses: actions/upload-artifact@v4
         with:
           name: morpheus_updater_osx_dmg
-          path: out/*.dmg
+          path: build/macos/*.dmg
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
